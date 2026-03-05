@@ -1,0 +1,2834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Max — Gains Tracker</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f8fa;
+      --surface2: #eef1f4;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --accent-glow: rgba(9,105,218,0.08);
+      --green: #1a7f37;
+      --green-dim: rgba(26,127,55,0.08);
+      --orange: #bc4c00;
+      --orange-dim: rgba(188,76,0,0.08);
+      --red: #cf222e;
+      --red-dim: rgba(207,34,46,0.08);
+      --purple: #8250df;
+      --purple-dim: rgba(130,80,223,0.08);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .app { max-width: 520px; margin: 0 auto; padding: 0 16px 100px; transition: max-width 0.3s; }
+    .app.plan-active { max-width: 960px; }
+
+    /* Header */
+    .header {
+      padding: 20px 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .header .date {
+      color: var(--muted);
+      font-size: 0.8125rem;
+      font-weight: 500;
+    }
+
+    /* Tab nav */
+    .tab-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      gap: 0;
+      padding: 8px 0 env(safe-area-inset-bottom, 8px);
+      z-index: 200;
+    }
+    .tab-nav button {
+      flex: 1; max-width: 88px;
+      background: none; border: none; color: var(--muted);
+      font-size: 0.5625rem; font-weight: 600;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 3px;
+      padding: 6px 0; cursor: pointer;
+      transition: color 0.15s;
+    }
+    .tab-nav button.active { color: var(--accent); }
+    .tab-nav button svg { width: 22px; height: 22px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Calorie Ring */
+    .ring-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 0 16px;
+    }
+    .ring-wrap {
+      position: relative;
+      width: 200px; height: 200px;
+    }
+    .ring-wrap svg { width: 200px; height: 200px; transform: rotate(-90deg); }
+    .ring-wrap .track { fill: none; stroke: var(--surface2); stroke-width: 14; }
+    .ring-wrap .progress { fill: none; stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease, stroke 0.3s; }
+    .ring-center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .ring-cal { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+    .ring-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .ring-remaining { font-size: 0.8125rem; color: var(--muted); font-weight: 500; margin-top: 12px; }
+    .ring-remaining strong { color: var(--text); }
+
+    /* Macro row */
+    .macro-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0 20px;
+    }
+    .macro-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      text-align: center;
+    }
+    .macro-card .val { font-size: 1.25rem; font-weight: 700; }
+    .macro-card .lbl { font-size: 0.6875rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .macro-card.protein .val { color: var(--accent); }
+    .macro-card.carbs .val { color: var(--orange); }
+    .macro-card.fat .val { color: var(--purple); }
+
+    /* Section titles */
+    .section-title {
+      font-size: 0.8125rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin: 20px 0 10px;
+    }
+
+    /* Quick add grid */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .quick-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .quick-btn:hover { border-color: var(--accent); background: var(--accent-glow); }
+    .quick-btn .qname { font-size: 0.8125rem; font-weight: 600; }
+    .quick-btn .qcal { font-size: 0.75rem; color: var(--muted); }
+    .quick-btn .qicon {
+      position: absolute; top: 10px; right: 10px;
+      font-size: 1.25rem; opacity: 0.6;
+    }
+    .quick-btn.shake { border-left: 3px solid var(--green); }
+    .quick-btn.shake:hover { border-color: var(--green); background: var(--green-dim); }
+    .quick-btn.casein { border-left: 3px solid var(--purple); }
+    .quick-btn.casein:hover { border-color: var(--purple); background: var(--purple-dim); }
+
+    /* Meal log */
+    .meal-log { margin-top: 4px; }
+    .meal-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 6px;
+    }
+    .meal-item .mi-icon {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .meal-item .mi-info { flex: 1; min-width: 0; }
+    .meal-item .mi-name { font-size: 0.8125rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meal-item .mi-meta { font-size: 0.6875rem; color: var(--muted); }
+    .meal-item .mi-cal { font-size: 0.9375rem; font-weight: 700; white-space: nowrap; }
+    .meal-item .mi-del {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      padding: 4px; font-size: 1rem; opacity: 0.5;
+      transition: opacity 0.15s, color 0.15s;
+    }
+    .meal-item .mi-del:hover { opacity: 1; color: var(--red); }
+    .empty-state {
+      text-align: center; padding: 32px 0;
+      color: var(--muted); font-size: 0.875rem;
+    }
+
+    /* Custom add form */
+    .add-form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .add-form .form-row {
+      display: flex; gap: 8px; margin-bottom: 10px;
+    }
+    .add-form .form-row:last-child { margin-bottom: 0; }
+    .add-form input, .add-form select {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.875rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .add-form input:focus, .add-form select:focus { border-color: var(--accent); }
+    .add-form input::placeholder { color: var(--muted); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    /* Shakes tab */
+    .shake-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .shake-card .sc-header {
+      display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;
+    }
+    .shake-card .sc-title { font-size: 1rem; font-weight: 700; }
+    .shake-card .sc-badge {
+      font-size: 0.6875rem; font-weight: 700; padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .shake-card .sc-badge.post-workout { background: var(--green-dim); color: var(--green); }
+    .shake-card .sc-badge.casein-badge { background: var(--purple-dim); color: var(--purple); }
+    .shake-card .sc-macros {
+      display: flex; gap: 16px; margin-bottom: 12px;
+      font-size: 0.8125rem; color: var(--muted);
+    }
+    .shake-card .sc-macros strong { color: var(--text); }
+    .shake-card .sc-ingredients {
+      list-style: none; margin-bottom: 14px;
+    }
+    .shake-card .sc-ingredients li {
+      font-size: 0.8125rem; color: var(--muted);
+      padding: 3px 0; padding-left: 16px;
+      position: relative;
+    }
+    .shake-card .sc-ingredients li::before {
+      content: '•'; position: absolute; left: 0; color: var(--border);
+    }
+    .shake-card .sc-actions { display: flex; gap: 8px; }
+
+    /* Weight tab */
+    .weight-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .w-stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      text-align: center;
+    }
+    .w-stat .ws-val { font-size: 1.5rem; font-weight: 800; }
+    .w-stat .ws-lbl { font-size: 0.6875rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .w-stat.current .ws-val { color: var(--accent); }
+    .w-stat.goal .ws-val { color: var(--green); }
+    .w-stat.gained .ws-val { color: var(--orange); }
+
+    .weight-progress-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .wpb-labels {
+      display: flex; justify-content: space-between;
+      font-size: 0.75rem; color: var(--muted); font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .wpb-track {
+      height: 12px;
+      background: var(--surface2);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .wpb-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width 0.6s ease;
+    }
+    .wpb-pct {
+      text-align: center; margin-top: 8px;
+      font-size: 0.8125rem; font-weight: 600; color: var(--muted);
+    }
+    .wpb-pct strong { color: var(--text); }
+
+    .weight-form {
+      display: flex; gap: 8px; margin-bottom: 20px;
+    }
+    .weight-form input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 12px;
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+    }
+    .weight-form input:focus { border-color: var(--accent); }
+    .weight-form input::placeholder { color: var(--muted); }
+
+    .weight-chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .weight-chart-wrap canvas {
+      width: 100%;
+      height: 180px;
+    }
+
+    .weight-log { }
+    .wl-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 6px;
+    }
+    .wl-item .wl-date { font-size: 0.8125rem; color: var(--muted); }
+    .wl-item .wl-val { font-size: 1rem; font-weight: 700; }
+    .wl-item .wl-del {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 0.875rem; opacity: 0.5;
+    }
+    .wl-item .wl-del:hover { opacity: 1; color: var(--red); }
+
+    /* History tab */
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .history-item .hi-date { font-size: 0.875rem; font-weight: 600; }
+    .history-item .hi-count { font-size: 0.75rem; color: var(--muted); }
+    .history-item .hi-cal { font-size: 1.125rem; font-weight: 800; }
+    .history-item .hi-bar {
+      width: 100%; height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .history-item .hi-bar-fill {
+      height: 100%; border-radius: 2px;
+      transition: width 0.4s;
+    }
+    .hi-left { flex: 1; }
+
+    /* Streak banner */
+    .streak-banner {
+      background: linear-gradient(135deg, rgba(9,105,218,0.06), rgba(26,127,55,0.06));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin: 12px 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .streak-banner .sb-fire { font-size: 1.75rem; }
+    .streak-banner .sb-text { font-size: 0.875rem; font-weight: 600; }
+    .streak-banner .sb-sub { font-size: 0.75rem; color: var(--muted); }
+
+    /* Modal overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.3);
+      z-index: 300;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-sheet {
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      width: 100%; max-width: 520px;
+      padding: 24px 20px 40px;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .modal-sheet h3 {
+      font-size: 1.125rem; font-weight: 700; margin-bottom: 16px;
+    }
+    .modal-sheet .form-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .modal-sheet input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 12px;
+      font-size: 0.9375rem;
+      font-family: inherit;
+      outline: none;
+    }
+    .modal-sheet input:focus { border-color: var(--accent); }
+    .modal-sheet input::placeholder { color: var(--muted); }
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .modal-actions .btn-primary { flex: 1; padding: 14px; font-size: 1rem; }
+    .modal-actions .btn-secondary { padding: 14px 20px; font-size: 1rem; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      bottom: 80px; right: 24px;
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      font-size: 1.75rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(9,105,218,0.35);
+      z-index: 150;
+      transition: transform 0.15s;
+    }
+    .fab:hover { transform: scale(1.08); }
+
+    /* Goal settings */
+    .settings-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+    }
+    .settings-row label { flex: 1; font-size: 0.875rem; font-weight: 600; }
+    .settings-row input {
+      width: 100px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 0.9375rem;
+      font-family: inherit;
+      text-align: right;
+      outline: none;
+    }
+    .settings-row input:focus { border-color: var(--accent); }
+    .settings-row .unit { font-size: 0.8125rem; color: var(--muted); width: 30px; }
+
+    /* Plan tab */
+    .plan-toggle {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      margin-bottom: 16px;
+    }
+    .plan-toggle button {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .plan-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .plan-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .ps-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      text-align: center;
+    }
+    .ps-card .ps-val { font-size: 1.125rem; font-weight: 700; }
+    .ps-card .ps-lbl { font-size: 0.625rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .ps-card.ps-cal .ps-val { color: var(--green); }
+    .ps-card.ps-pro .ps-val { color: var(--accent); }
+    .ps-card.ps-carb .ps-val { color: var(--orange); }
+    .ps-card.ps-fat .ps-val { color: var(--purple); }
+
+    .plan-timeline { position: relative; padding-left: 20px; }
+    .plan-timeline::before {
+      content: '';
+      position: absolute;
+      left: 7px; top: 0; bottom: 0;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .plan-slot {
+      position: relative;
+      margin-bottom: 12px;
+    }
+    .plan-slot .ps-dot {
+      position: absolute;
+      left: -20px; top: 16px;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      z-index: 1;
+      transition: all 0.2s;
+    }
+    .plan-slot.checked .ps-dot {
+      background: var(--green);
+      border-color: var(--green);
+    }
+    .plan-slot.checked .ps-dot::after {
+      content: '✓';
+      color: #fff;
+      font-size: 0.5625rem;
+      font-weight: 800;
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ps-card-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: border-color 0.2s, opacity 0.2s;
+    }
+    .plan-slot.checked .ps-card-wrap {
+      opacity: 0.5;
+      border-color: var(--green);
+    }
+
+    .ps-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .ps-time {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 58px;
+    }
+    .ps-meal-name {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      flex: 1;
+    }
+    .ps-icon {
+      font-size: 1.25rem;
+    }
+
+    .ps-desc {
+      font-size: 0.8125rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .ps-macros {
+      display: flex;
+      gap: 12px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .ps-macros strong { color: var(--text); }
+
+    .ps-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .ps-check-btn {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .ps-check-btn:hover { background: var(--green); color: #fff; }
+    .plan-slot.checked .ps-check-btn {
+      background: var(--surface2);
+      color: var(--muted);
+    }
+
+    .ps-tag {
+      display: inline-block;
+      font-size: 0.625rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .ps-tag.shake-tag { background: var(--green-dim); color: var(--green); }
+    .ps-tag.casein-tag { background: var(--purple-dim); color: var(--purple); }
+    .ps-tag.meal-tag { background: var(--accent-glow); color: var(--accent); }
+    .ps-tag.snack-tag { background: var(--orange-dim); color: var(--orange); }
+
+    .plan-edit-hint {
+      text-align: center;
+      padding: 12px 0 4px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Plan two-column layout */
+    .plan-layout {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 20px;
+      align-items: start;
+    }
+    .plan-main { min-width: 0; }
+
+    /* Sidebar */
+    .plan-sidebar {
+      position: sticky;
+      top: 16px;
+    }
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .sidebar-icon { font-size: 1.125rem; }
+    .sidebar-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .sidebar-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .gg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .gg-card:hover { border-color: var(--accent); background: var(--accent-glow); }
+    .gg-card .gg-icon {
+      font-size: 1.25rem;
+      flex-shrink: 0;
+      width: 28px;
+      text-align: center;
+    }
+    .gg-card .gg-info { flex: 1; min-width: 0; }
+    .gg-card .gg-name {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gg-card .gg-meta {
+      font-size: 0.6875rem;
+      color: var(--muted);
+    }
+    .gg-card .gg-cal {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      white-space: nowrap;
+      color: var(--accent);
+    }
+
+    .gg-section {
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 10px 0 6px;
+    }
+    .gg-section:first-child { padding-top: 0; }
+
+    .plan-progress {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .pp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .pp-header .pp-title { font-size: 0.8125rem; font-weight: 700; }
+    .pp-header .pp-count { font-size: 0.8125rem; color: var(--muted); }
+    .pp-bar {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .pp-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width 0.4s ease;
+    }
+
+    /* Monthly Calendar */
+    .cal-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .cal-header .cal-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .cal-header button {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      width: 32px; height: 32px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s;
+    }
+    .cal-header button:hover { border-color: var(--accent); }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding-bottom: 6px;
+    }
+    .cal-cell {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      position: relative;
+      transition: background 0.15s;
+    }
+    .cal-cell.empty { background: none; }
+    .cal-cell.no-data { background: var(--bg); color: var(--muted); }
+    .cal-cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+    .cal-cell.hit { background: #1a7f37; color: #fff; }
+    .cal-cell.close { background: #dafbe1; color: #1a7f37; }
+    .cal-cell.partial { background: #fff8c5; color: #9a6700; }
+    .cal-cell.low { background: #ffebe9; color: #cf222e; }
+    .cal-cell .cal-day { line-height: 1; }
+    .cal-cell .cal-pct {
+      font-size: 0.5rem;
+      font-weight: 700;
+      opacity: 0.8;
+      margin-top: 1px;
+    }
+    .cal-legend {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .cal-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.6875rem;
+      color: var(--muted);
+    }
+    .cal-legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 3px;
+    }
+
+    /* Workout tab */
+    .wo-phase-toggle {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      margin-bottom: 16px;
+    }
+    .wo-phase-toggle button {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 8px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .wo-phase-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .wo-sources {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .wo-source-badge {
+      font-size: 0.625rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.02em;
+    }
+    .wo-source-badge.ax { background: rgba(207,34,46,0.08); color: #cf222e; }
+    .wo-source-badge.jn { background: rgba(9,105,218,0.08); color: #0969da; }
+    .wo-source-badge.rp { background: rgba(130,80,223,0.08); color: #8250df; }
+
+    .wo-day-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .wo-day-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .wo-day-header:hover { background: var(--surface2); }
+    .wo-day-num {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.8125rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .wo-day-num.rest-day { background: var(--surface2); color: var(--muted); }
+    .wo-day-info { flex: 1; }
+    .wo-day-name { font-size: 0.9375rem; font-weight: 700; }
+    .wo-day-sub { font-size: 0.6875rem; color: var(--muted); }
+    .wo-day-chevron {
+      color: var(--muted);
+      font-size: 0.875rem;
+      transition: transform 0.2s;
+    }
+    .wo-day-card.open .wo-day-chevron { transform: rotate(90deg); }
+
+    .wo-day-body {
+      display: none;
+      padding: 0 16px 16px;
+    }
+    .wo-day-card.open .wo-day-body { display: block; }
+
+    .wo-group-title {
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 12px 0 6px;
+      border-top: 1px solid var(--border);
+    }
+    .wo-group-title:first-child { border-top: none; padding-top: 4px; }
+
+    .wo-exercise {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 0;
+    }
+    .wo-ex-num {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: var(--surface2);
+      color: var(--muted);
+      font-size: 0.625rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .wo-ex-info { flex: 1; }
+    .wo-ex-name { font-size: 0.8125rem; font-weight: 600; }
+    .wo-ex-detail { font-size: 0.6875rem; color: var(--muted); }
+    .wo-ex-note {
+      font-size: 0.625rem;
+      color: var(--accent);
+      font-weight: 600;
+      font-style: italic;
+      margin-top: 2px;
+    }
+    .wo-ex-tags { display: flex; gap: 4px; margin-top: 3px; }
+    .wo-ex-tag {
+      font-size: 0.5625rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    .wo-ex-tag.t-ax { background: rgba(207,34,46,0.08); color: #cf222e; }
+    .wo-ex-tag.t-jn { background: rgba(9,105,218,0.08); color: #0969da; }
+    .wo-ex-tag.t-rp { background: rgba(130,80,223,0.08); color: #8250df; }
+    .wo-ex-tag.t-compound { background: rgba(26,127,55,0.08); color: #1a7f37; }
+
+    .wo-ex-muscles {
+      font-size: 0.6875rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .wo-ex-muscles strong { color: var(--text); font-weight: 600; }
+
+    .wo-ex-how {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-top: 6px;
+      font-size: 0.6875rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .wo-ex-how ol {
+      margin: 0;
+      padding-left: 16px;
+    }
+    .wo-ex-how li {
+      padding: 1px 0;
+    }
+    .wo-ex-how .how-label {
+      font-weight: 700;
+      color: var(--text);
+      font-size: 0.625rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+    .wo-ex-how .how-tip {
+      color: var(--accent);
+      font-weight: 600;
+      font-style: italic;
+      margin-top: 4px;
+      display: block;
+    }
+
+    .wo-principles {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .wo-principles h4 {
+      font-size: 0.875rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .wo-principle-item {
+      display: flex;
+      gap: 8px;
+      padding: 4px 0;
+      font-size: 0.8125rem;
+    }
+    .wo-principle-item .wp-icon { flex-shrink: 0; }
+    .wo-principle-item .wp-text { color: var(--muted); }
+    .wo-principle-item .wp-text strong { color: var(--text); }
+
+    .wo-volume-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      margin-top: 8px;
+    }
+    .wo-volume-table th {
+      text-align: left;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 0.625rem;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .wo-volume-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--surface2);
+    }
+    .wo-volume-table tr:last-child td { border-bottom: none; }
+
+    .wo-note-box {
+      background: rgba(9,105,218,0.06);
+      border: 1px solid rgba(9,105,218,0.15);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 0.8125rem;
+      color: var(--text);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .wo-note-box strong { color: var(--accent); }
+
+    @media (max-width: 740px) {
+      .plan-layout {
+        grid-template-columns: 1fr;
+      }
+      .plan-sidebar {
+        position: static;
+        border-top: 1px solid var(--border);
+        padding-top: 16px;
+        margin-top: 8px;
+      }
+    }
+    @media (max-width: 520px) {
+      .app { padding: 0 12px 100px; }
+      .plan-summary { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>Max — Gains Tracker</h1>
+    <span class="date" id="headerDate"></span>
+  </div>
+
+  <!-- ==================== TODAY TAB ==================== -->
+  <div class="tab-panel active" id="panelToday">
+    <div class="ring-section">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 200 200">
+          <circle class="track" cx="100" cy="100" r="85" />
+          <circle class="progress" id="ringProgress" cx="100" cy="100" r="85" />
+        </svg>
+        <div class="ring-center">
+          <div class="ring-cal" id="ringCal">0</div>
+          <div class="ring-label">of <span id="ringTarget">3,000</span> cal</div>
+        </div>
+      </div>
+      <div class="ring-remaining" id="ringRemaining"></div>
+    </div>
+
+    <div class="macro-row">
+      <div class="macro-card protein">
+        <div class="val" id="macroProtein">0g</div>
+        <div class="lbl">Protein</div>
+      </div>
+      <div class="macro-card carbs">
+        <div class="val" id="macroCarbs">0g</div>
+        <div class="lbl">Carbs</div>
+      </div>
+      <div class="macro-card fat">
+        <div class="val" id="macroFat">0g</div>
+        <div class="lbl">Fat</div>
+      </div>
+    </div>
+
+    <div class="section-title">Quick Add</div>
+    <div class="quick-grid" id="quickGrid"></div>
+
+    <div class="section-title">Today's Log</div>
+    <div class="meal-log" id="mealLog"></div>
+  </div>
+
+  <!-- ==================== PLAN TAB ==================== -->
+  <div class="tab-panel" id="panelPlan">
+    <div class="plan-toggle" id="planToggle">
+      <button class="active" onclick="switchPlan('school', this)">School Day</button>
+      <button onclick="switchPlan('weekend', this)">Weekend</button>
+      <button onclick="switchPlan('gameday', this)">Game Day</button>
+    </div>
+
+    <div class="plan-layout">
+      <div class="plan-main">
+        <div class="plan-progress" id="planProgress"></div>
+        <div class="plan-summary" id="planSummary"></div>
+        <div class="plan-timeline" id="planTimeline"></div>
+        <div class="plan-edit-hint">Tap "Eat This" to log a meal to your Today tracker</div>
+      </div>
+
+      <div class="plan-sidebar">
+        <div class="sidebar-header">
+          <span class="sidebar-icon">&#9889;</span>
+          <span class="sidebar-title">Grab &amp; Go</span>
+        </div>
+        <div class="sidebar-sub">Whole food options when you're in a rush.</div>
+        <div id="grabGoList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHAKES TAB ==================== -->
+  <div class="tab-panel" id="panelShakes">
+    <div class="section-title" style="margin-top:8px;">Post-Workout Shakes</div>
+    <div id="postWorkoutShakes"></div>
+    <div class="section-title">Casein Bedtime Shakes</div>
+    <div id="caseinShakes"></div>
+  </div>
+
+  <!-- ==================== WEIGHT TAB ==================== -->
+  <div class="tab-panel" id="panelWeight">
+    <div class="weight-stats">
+      <div class="w-stat current">
+        <div class="ws-val" id="wCurrent">--</div>
+        <div class="ws-lbl">Current</div>
+      </div>
+      <div class="w-stat goal">
+        <div class="ws-val" id="wGoal">185</div>
+        <div class="ws-lbl">Goal</div>
+      </div>
+      <div class="w-stat gained">
+        <div class="ws-val" id="wGained">--</div>
+        <div class="ws-lbl">Gained</div>
+      </div>
+    </div>
+
+    <div class="weight-progress-bar">
+      <div class="wpb-labels">
+        <span id="wpbStart">160 lbs</span>
+        <span id="wpbGoal">185 lbs</span>
+      </div>
+      <div class="wpb-track">
+        <div class="wpb-fill" id="wpbFill" style="width:0%"></div>
+      </div>
+      <div class="wpb-pct" id="wpbPct"></div>
+    </div>
+
+    <div class="section-title">Log Weight</div>
+    <div class="weight-form">
+      <input type="number" id="weightInput" placeholder="e.g. 162.5" step="0.1" />
+      <button class="btn-primary" onclick="logWeight()">Log</button>
+    </div>
+
+    <div class="section-title">Weight Chart</div>
+    <div class="weight-chart-wrap">
+      <canvas id="weightChart"></canvas>
+    </div>
+
+    <div class="section-title">History</div>
+    <div id="weightLog"></div>
+  </div>
+
+  <!-- ==================== HISTORY TAB ==================== -->
+  <div class="tab-panel" id="panelHistory">
+    <div class="streak-banner" id="streakBanner" style="display:none;">
+      <div class="sb-fire">&#x1F525;</div>
+      <div>
+        <div class="sb-text" id="streakText"></div>
+        <div class="sb-sub">Keep it going!</div>
+      </div>
+    </div>
+    <div class="section-title" style="margin-top:8px;">Monthly Calendar</div>
+    <div class="cal-wrap">
+      <div class="cal-header">
+        <button onclick="calPrev()">&larr;</button>
+        <span class="cal-title" id="calTitle"></span>
+        <button onclick="calNext()">&rarr;</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#1a7f37;"></div> 100%+</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#dafbe1;"></div> 90-99%</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#fff8c5;"></div> 50-89%</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#ffebe9;"></div> &lt;50%</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#eef1f4;"></div> No data</div>
+      </div>
+    </div>
+
+    <div class="section-title">Daily History</div>
+    <div id="historyList"></div>
+  </div>
+
+  <!-- ==================== WORKOUT TAB ==================== -->
+  <div class="tab-panel" id="panelWorkout">
+    <div class="wo-sources">
+      <span class="wo-source-badge ax">ATHLEAN-X</span>
+      <span class="wo-source-badge jn">JEFF NIPPARD</span>
+      <span class="wo-source-badge rp">RENAISSANCE PERIODIZATION</span>
+    </div>
+
+    <div class="wo-note-box">
+      <strong>Built for you:</strong> 4-day Upper/Lower split designed for a baseball athlete gaining mass. Prioritizes shoulder health, rotational power, and explosive hips while staying within RP volume landmarks (12-16 sets/muscle/week). Deload every 4th week.
+    </div>
+
+    <div class="wo-phase-toggle" id="woPhaseToggle">
+      <button class="active" onclick="switchWoPhase('strength', this)">Strength + Hypertrophy</button>
+      <button onclick="switchWoPhase('offseason', this)">Off-Season Mass</button>
+      <button onclick="switchWoPhase('inseason', this)">In-Season Maintain</button>
+    </div>
+
+    <div id="woPrinciples"></div>
+    <div id="woSchedule"></div>
+    <div id="woVolume"></div>
+  </div>
+
+  <!-- ==================== SETTINGS TAB ==================== -->
+  <div class="tab-panel" id="panelSettings">
+    <div class="section-title" style="margin-top:8px;">Daily Goals</div>
+    <div class="settings-row">
+      <label>Calorie Target</label>
+      <input type="number" id="setCalTarget" value="3000" onchange="saveSettings()" />
+      <span class="unit">cal</span>
+    </div>
+    <div class="settings-row">
+      <label>Protein Target</label>
+      <input type="number" id="setProteinTarget" value="180" onchange="saveSettings()" />
+      <span class="unit">g</span>
+    </div>
+
+    <div class="section-title">Weight Goal</div>
+    <div class="settings-row">
+      <label>Starting Weight</label>
+      <input type="number" id="setStartWeight" value="160" step="0.1" onchange="saveSettings()" />
+      <span class="unit">lbs</span>
+    </div>
+    <div class="settings-row">
+      <label>Goal Weight</label>
+      <input type="number" id="setGoalWeight" value="185" step="0.1" onchange="saveSettings()" />
+      <span class="unit">lbs</span>
+    </div>
+
+    <div class="section-title">Data</div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="btn-secondary" onclick="exportData()" style="flex:1;">Export JSON</button>
+      <button class="btn-secondary" onclick="clearAllData()" style="flex:1;color:var(--red);border-color:var(--red);">Clear All Data</button>
+    </div>
+  </div>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openAddModal()">+</button>
+
+<!-- Add Meal Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-sheet">
+    <h3>Add Meal</h3>
+    <div class="form-row">
+      <input type="text" id="mealName" placeholder="Meal name" />
+    </div>
+    <div class="form-row">
+      <input type="number" id="mealCal" placeholder="Calories" />
+      <input type="number" id="mealProtein" placeholder="Protein (g)" />
+    </div>
+    <div class="form-row">
+      <input type="number" id="mealCarbs" placeholder="Carbs (g)" />
+      <input type="number" id="mealFat" placeholder="Fat (g)" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeAddModal()">Cancel</button>
+      <button class="btn-primary" onclick="addCustomMeal()">Add Meal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Tab Nav -->
+<nav class="tab-nav">
+  <button class="active" onclick="switchTab('Today',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Today
+  </button>
+  <button onclick="switchTab('Plan',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12l2 2 4-4"/></svg>
+    Plan
+  </button>
+  <button onclick="switchTab('Shakes',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2h8l-1 18H9L8 2z"/><path d="M6 6h12"/></svg>
+    Shakes
+  </button>
+  <button onclick="switchTab('Weight',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20l4-8 4 4 4-12 4 8"/><line x1="3" y1="20" x2="21" y2="20"/></svg>
+    Weight
+  </button>
+  <button onclick="switchTab('Workout',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5h-3v11h3"/><path d="M17.5 6.5h3v11h-3"/><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="9" width="2.5" height="6" rx="0.5"/><rect x="17.5" y="9" width="2.5" height="6" rx="0.5"/></svg>
+    Workout
+  </button>
+  <button onclick="switchTab('History',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 4v6"/><path d="M15 4v6"/></svg>
+    History
+  </button>
+  <button onclick="switchTab('Settings',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Settings
+  </button>
+</nav>
+
+<script>
+// ======== DATA LAYER ========
+const STORAGE_KEY = 'gains_tracker_max';
+const TODAY = () => new Date().toISOString().slice(0, 10);
+
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) return JSON.parse(raw);
+  return {
+    settings: { calTarget: 3000, proteinTarget: 180, startWeight: 160, goalWeight: 185 },
+    days: {},
+    weights: []
+  };
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function getTodayMeals(data) {
+  const key = TODAY();
+  if (!data.days[key]) data.days[key] = [];
+  return data.days[key];
+}
+
+// ======== QUICK ADD ITEMS ========
+const QUICK_ITEMS = [
+  { name: 'Post-Workout Shake', cal: 650, protein: 50, carbs: 75, fat: 14, icon: '💪', type: 'shake' },
+  { name: 'Casein Bedtime Shake', cal: 500, protein: 45, carbs: 40, fat: 15, icon: '🌙', type: 'casein' },
+  { name: 'PB&J Sandwich', cal: 400, protein: 14, carbs: 52, fat: 18, icon: '🥪', type: '' },
+  { name: 'Chicken & Rice', cal: 550, protein: 42, carbs: 60, fat: 10, icon: '🍗', type: '' },
+  { name: 'Greek Yogurt + Granola', cal: 350, protein: 20, carbs: 45, fat: 8, icon: '🥣', type: '' },
+  { name: 'Protein Bar', cal: 280, protein: 20, carbs: 30, fat: 10, icon: '📦', type: '' },
+  { name: 'Pasta & Meat Sauce', cal: 600, protein: 30, carbs: 75, fat: 16, icon: '🍝', type: '' },
+  { name: 'Eggs & Toast (3 eggs)', cal: 420, protein: 24, carbs: 30, fat: 22, icon: '🍳', type: '' },
+  { name: 'Banana + PB', cal: 300, protein: 8, carbs: 38, fat: 16, icon: '🍌', type: '' },
+  { name: 'Bagel w/ Cream Cheese', cal: 380, protein: 12, carbs: 55, fat: 12, icon: '🥯', type: '' },
+];
+
+// ======== SHAKE RECIPES ========
+const SHAKE_RECIPES = [
+  {
+    name: 'Mass Builder Shake',
+    type: 'post-workout',
+    cal: 650, protein: 50, carbs: 75, fat: 14,
+    ingredients: [
+      '2 scoops whey protein (vanilla or chocolate)',
+      '1 large banana',
+      '1 cup whole milk',
+      '1/2 cup oats',
+      '2 tbsp peanut butter',
+      '1 tbsp honey',
+      'Ice cubes'
+    ]
+  },
+  {
+    name: 'Tropical Gainer',
+    type: 'post-workout',
+    cal: 700, protein: 45, carbs: 90, fat: 16,
+    ingredients: [
+      '2 scoops whey protein (vanilla)',
+      '1 cup mango chunks (frozen)',
+      '1/2 cup pineapple chunks',
+      '1 cup coconut milk',
+      '1/2 cup oats',
+      '1 tbsp coconut oil',
+      '1 tbsp honey'
+    ]
+  },
+  {
+    name: 'Chocolate PB Power',
+    type: 'post-workout',
+    cal: 720, protein: 52, carbs: 70, fat: 22,
+    ingredients: [
+      '2 scoops chocolate whey protein',
+      '2 tbsp peanut butter',
+      '1 large banana',
+      '1 cup whole milk',
+      '1/2 cup oats',
+      '1 tbsp cocoa powder',
+      'Ice cubes'
+    ]
+  },
+  {
+    name: 'Vanilla Casein Dream',
+    type: 'casein',
+    cal: 500, protein: 45, carbs: 40, fat: 15,
+    ingredients: [
+      '2 scoops casein protein (vanilla)',
+      '1 cup whole milk',
+      '1 tbsp almond butter',
+      '1/2 banana',
+      '1 tsp honey',
+      'Dash of cinnamon'
+    ]
+  },
+  {
+    name: 'Chocolate Casein Pudding Shake',
+    type: 'casein',
+    cal: 520, protein: 48, carbs: 38, fat: 18,
+    ingredients: [
+      '2 scoops chocolate casein protein',
+      '1 cup whole milk',
+      '2 tbsp peanut butter',
+      '1/2 cup Greek yogurt',
+      'Ice cubes',
+      'Blend thick for pudding texture'
+    ]
+  },
+  {
+    name: 'Cookies & Cream Night Shake',
+    type: 'casein',
+    cal: 480, protein: 44, carbs: 35, fat: 16,
+    ingredients: [
+      '2 scoops cookies & cream casein protein',
+      '1 cup whole milk',
+      '1 tbsp almond butter',
+      '1/4 cup cottage cheese',
+      'Ice cubes'
+    ]
+  }
+];
+
+// ======== DAILY MEAL PLANS ========
+const MEAL_PLANS = {
+  school: {
+    label: 'School Day',
+    meals: [
+      {
+        time: '7:00 AM', name: 'Breakfast', icon: '🍳',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: '3 scrambled eggs, 2 slices whole wheat toast with butter, 1 glass OJ',
+        cal: 520, protein: 28, carbs: 48, fat: 24
+      },
+      {
+        time: '10:00 AM', name: 'Mid-Morning Snack', icon: '🥣',
+        tag: 'snack', tagLabel: 'Snack',
+        desc: 'Greek yogurt (1 cup) with granola and a drizzle of honey',
+        cal: 350, protein: 20, carbs: 45, fat: 8
+      },
+      {
+        time: '12:00 PM', name: 'Lunch', icon: '🍗',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Grilled chicken breast, 1.5 cups rice, steamed broccoli, side of fruit',
+        cal: 600, protein: 45, carbs: 68, fat: 12
+      },
+      {
+        time: '3:00 PM', name: 'Pre-Practice Snack', icon: '🥪',
+        tag: 'snack', tagLabel: 'Snack',
+        desc: 'PB&J sandwich on whole wheat + 1 banana',
+        cal: 480, protein: 16, carbs: 68, fat: 18
+      },
+      {
+        time: '5:30 PM', name: 'Post-Workout Shake', icon: '💪',
+        tag: 'shake', tagLabel: 'Post-Workout',
+        desc: '2 scoops whey, 1 banana, 1 cup whole milk, 1/2 cup oats, 2 tbsp PB, honey',
+        cal: 650, protein: 50, carbs: 75, fat: 14
+      },
+      {
+        time: '7:00 PM', name: 'Dinner', icon: '🍝',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Pasta with meat sauce (ground beef), side salad, garlic bread',
+        cal: 650, protein: 35, carbs: 78, fat: 20
+      },
+      {
+        time: '9:30 PM', name: 'Casein Bedtime Shake', icon: '🌙',
+        tag: 'casein', tagLabel: 'Before Bed',
+        desc: '2 scoops casein protein, 1 cup whole milk, 1 tbsp almond butter, cinnamon',
+        cal: 500, protein: 45, carbs: 40, fat: 15
+      }
+    ]
+  },
+  weekend: {
+    label: 'Weekend',
+    meals: [
+      {
+        time: '8:30 AM', name: 'Big Breakfast', icon: '🍳',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: '3-egg omelette with cheese, 3 strips bacon, 2 toast, hash browns',
+        cal: 680, protein: 38, carbs: 52, fat: 34
+      },
+      {
+        time: '11:00 AM', name: 'Snack', icon: '🥯',
+        tag: 'snack', tagLabel: 'Snack',
+        desc: 'Bagel with cream cheese + protein bar',
+        cal: 450, protein: 26, carbs: 58, fat: 14
+      },
+      {
+        time: '1:00 PM', name: 'Lunch', icon: '🍔',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Double cheeseburger, side of fries or rice, fruit',
+        cal: 700, protein: 42, carbs: 65, fat: 28
+      },
+      {
+        time: '3:30 PM', name: 'Afternoon Snack', icon: '🍌',
+        tag: 'snack', tagLabel: 'Snack',
+        desc: '2 bananas with peanut butter, handful of trail mix',
+        cal: 420, protein: 12, carbs: 54, fat: 20
+      },
+      {
+        time: '6:30 PM', name: 'Dinner', icon: '🥩',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Steak or chicken thighs, baked potato with butter, green beans',
+        cal: 650, protein: 48, carbs: 50, fat: 24
+      },
+      {
+        time: '8:30 PM', name: 'Post-Workout Shake', icon: '💪',
+        tag: 'shake', tagLabel: 'Post-Workout',
+        desc: '2 scoops whey, 1 banana, 1 cup whole milk, 1/2 cup oats, 2 tbsp PB',
+        cal: 650, protein: 50, carbs: 75, fat: 14
+      },
+      {
+        time: '10:00 PM', name: 'Casein Bedtime Shake', icon: '🌙',
+        tag: 'casein', tagLabel: 'Before Bed',
+        desc: '2 scoops casein, 1 cup whole milk, 2 tbsp PB, 1/2 cup Greek yogurt',
+        cal: 520, protein: 48, carbs: 38, fat: 18
+      }
+    ]
+  },
+  gameday: {
+    label: 'Game Day',
+    meals: [
+      {
+        time: '7:00 AM', name: 'Pre-Game Breakfast', icon: '🍳',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Oatmeal with banana & honey, 3 eggs scrambled, glass of OJ',
+        cal: 580, protein: 28, carbs: 72, fat: 18
+      },
+      {
+        time: '10:00 AM', name: 'Pre-Game Snack', icon: '🍌',
+        tag: 'snack', tagLabel: 'Snack',
+        desc: 'Banana + peanut butter, protein bar',
+        cal: 400, protein: 22, carbs: 48, fat: 16
+      },
+      {
+        time: '12:00 PM', name: 'Pre-Game Meal', icon: '🍗',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Chicken breast, white rice, light veggies — easy to digest carbs',
+        cal: 550, protein: 42, carbs: 65, fat: 8
+      },
+      {
+        time: '3:00 PM', name: 'Game Time Fuel', icon: '⚡',
+        tag: 'snack', tagLabel: 'Snack',
+        desc: 'Sports drink + granola bar during halftime or between sets',
+        cal: 250, protein: 4, carbs: 55, fat: 4
+      },
+      {
+        time: '5:30 PM', name: 'Post-Game Recovery Shake', icon: '💪',
+        tag: 'shake', tagLabel: 'Post-Game',
+        desc: '2 scoops whey, banana, whole milk, oats, PB, honey — recover fast',
+        cal: 700, protein: 52, carbs: 82, fat: 16
+      },
+      {
+        time: '7:30 PM', name: 'Recovery Dinner', icon: '🍝',
+        tag: 'meal', tagLabel: 'Meal',
+        desc: 'Big plate of pasta, grilled chicken, garlic bread, side salad',
+        cal: 750, protein: 42, carbs: 90, fat: 22
+      },
+      {
+        time: '9:30 PM', name: 'Casein Bedtime Shake', icon: '🌙',
+        tag: 'casein', tagLabel: 'Before Bed',
+        desc: '2 scoops casein, whole milk, almond butter — repair while you sleep',
+        cal: 500, protein: 45, carbs: 40, fat: 15
+      }
+    ]
+  }
+};
+
+const GRAB_GO_SNACKS = [
+  { section: 'Nut Butters & Nuts (calorie dense)' },
+  { name: 'Apple + Almond Butter (2 tbsp)', icon: '🍎', cal: 290, protein: 7, carbs: 36, fat: 17 },
+  { name: 'Banana + Peanut Butter (2 tbsp)', icon: '🍌', cal: 300, protein: 9, carbs: 42, fat: 17 },
+  { name: 'Celery + PB + Raisins (ants on a log)', icon: '🥜', cal: 280, protein: 8, carbs: 32, fat: 16 },
+  { name: 'Handful of Almonds (1/4 cup)', icon: '🌰', cal: 210, protein: 7, carbs: 8, fat: 18 },
+  { name: 'Walnuts (1/4 cup)', icon: '🌰', cal: 190, protein: 4, carbs: 4, fat: 18 },
+  { name: 'Cashews (1/4 cup)', icon: '🥜', cal: 190, protein: 5, carbs: 10, fat: 15 },
+  { name: 'Homemade Trail Mix (nuts, seeds, dried fruit)', icon: '🥜', cal: 350, protein: 10, carbs: 35, fat: 20 },
+  { name: 'Dates stuffed with PB (3)', icon: '🫘', cal: 300, protein: 6, carbs: 50, fat: 12 },
+
+  { section: 'Whole Food Protein' },
+  { name: 'Hard Boiled Eggs (3)', icon: '🥚', cal: 234, protein: 18, carbs: 2, fat: 16 },
+  { name: 'Greek Yogurt + Honey + Walnuts', icon: '🥣', cal: 280, protein: 18, carbs: 30, fat: 10 },
+  { name: 'Cottage Cheese + Berries', icon: '🫐', cal: 200, protein: 24, carbs: 14, fat: 4 },
+  { name: 'Turkey + Avocado Lettuce Wraps', icon: '🥬', cal: 260, protein: 22, carbs: 8, fat: 16 },
+  { name: 'Tuna + Avocado (on rice cakes)', icon: '🐟', cal: 320, protein: 28, carbs: 20, fat: 14 },
+  { name: 'Smoked Salmon + Cream Cheese on Cucumber', icon: '🐠', cal: 220, protein: 18, carbs: 4, fat: 14 },
+  { name: 'Edamame (1 cup shelled)', icon: '🫛', cal: 190, protein: 17, carbs: 14, fat: 8 },
+
+  { section: 'Fruits & Whole Grains' },
+  { name: 'Banana (large)', icon: '🍌', cal: 120, protein: 1, carbs: 31, fat: 0 },
+  { name: 'Avocado (whole) + sea salt', icon: '🥑', cal: 320, protein: 4, carbs: 17, fat: 29 },
+  { name: 'Overnight Oats (prep night before)', icon: '🥣', cal: 400, protein: 15, carbs: 55, fat: 12 },
+  { name: 'Rice Cakes + PB + Banana slices', icon: '🍘', cal: 310, protein: 9, carbs: 42, fat: 14 },
+  { name: 'Sweet Potato (microwaved) + butter', icon: '🍠', cal: 260, protein: 4, carbs: 50, fat: 7 },
+  { name: 'Whole Wheat Toast + Avocado + Egg', icon: '🍞', cal: 340, protein: 14, carbs: 30, fat: 18 },
+  { name: 'Dried Dates (6) + Almonds', icon: '🌴', cal: 340, protein: 6, carbs: 55, fat: 12 },
+  { name: 'Mixed Berries + Granola + Honey', icon: '🍓', cal: 280, protein: 5, carbs: 52, fat: 7 },
+
+  { section: 'Meal Prep Grab & Go' },
+  { name: 'Mason Jar: Rice + Chicken + Veggies', icon: '🍗', cal: 450, protein: 35, carbs: 50, fat: 10 },
+  { name: 'Egg Muffins (3, prep Sunday)', icon: '🥚', cal: 270, protein: 21, carbs: 3, fat: 18 },
+  { name: 'Energy Balls (oats, PB, honey, 3 balls)', icon: '🟤', cal: 300, protein: 10, carbs: 36, fat: 14 },
+  { name: 'Chicken Salad Lettuce Cups', icon: '🥬', cal: 320, protein: 30, carbs: 8, fat: 18 },
+  { name: 'Quinoa Bowl (black beans, salsa, avocado)', icon: '🥗', cal: 420, protein: 18, carbs: 55, fat: 14 },
+  { name: 'Hummus + Veggies + Grilled Chicken Strips', icon: '🥕', cal: 350, protein: 28, carbs: 25, fat: 14 },
+
+  { section: 'Whole Food Drinks' },
+  { name: 'Whole Milk (16 oz)', icon: '🥛', cal: 300, protein: 16, carbs: 24, fat: 16 },
+  { name: 'Homemade Smoothie (banana, oats, PB, milk)', icon: '🥤', cal: 500, protein: 20, carbs: 60, fat: 18 },
+  { name: 'Fresh-Squeezed OJ (16 oz)', icon: '🍊', cal: 220, protein: 4, carbs: 52, fat: 0 },
+  { name: 'Coconut Water + Banana (post-practice)', icon: '🥥', cal: 170, protein: 2, carbs: 40, fat: 1 },
+  { name: 'Golden Milk (turmeric, honey, whole milk)', icon: '☕', cal: 200, protein: 8, carbs: 22, fat: 9 },
+];
+
+let activePlan = 'school';
+
+function switchPlan(plan, btn) {
+  activePlan = plan;
+  document.querySelectorAll('#planToggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPlan();
+}
+
+function getPlanChecked(data) {
+  const key = TODAY();
+  if (!data.planChecked) data.planChecked = {};
+  if (!data.planChecked[key]) data.planChecked[key] = {};
+  return data.planChecked[key];
+}
+
+function togglePlanMeal(planKey, slotIdx) {
+  const data = loadData();
+  const checked = getPlanChecked(data);
+  const checkKey = planKey + '_' + slotIdx;
+  const meal = MEAL_PLANS[planKey].meals[slotIdx];
+
+  if (checked[checkKey]) {
+    delete checked[checkKey];
+  } else {
+    checked[checkKey] = true;
+    const meals = getTodayMeals(data);
+    const shakeType = meal.tag === 'shake' ? 'shake' : meal.tag === 'casein' ? 'casein' : '';
+    meals.push({
+      name: meal.name + (meal.tag === 'snack' ? '' : ''),
+      cal: meal.cal,
+      protein: meal.protein,
+      carbs: meal.carbs,
+      fat: meal.fat,
+      icon: meal.icon,
+      type: shakeType,
+      time: meal.time
+    });
+  }
+  saveData(data);
+  render();
+}
+
+function renderPlan() {
+  const data = loadData();
+  const plan = MEAL_PLANS[activePlan];
+  const checked = getPlanChecked(data);
+
+  const totalCal = plan.meals.reduce((s, m) => s + m.cal, 0);
+  const totalP = plan.meals.reduce((s, m) => s + m.protein, 0);
+  const totalC = plan.meals.reduce((s, m) => s + m.carbs, 0);
+  const totalF = plan.meals.reduce((s, m) => s + m.fat, 0);
+
+  document.getElementById('planSummary').innerHTML = `
+    <div class="ps-card ps-cal"><div class="ps-val">${totalCal.toLocaleString()}</div><div class="ps-lbl">Calories</div></div>
+    <div class="ps-card ps-pro"><div class="ps-val">${totalP}g</div><div class="ps-lbl">Protein</div></div>
+    <div class="ps-card ps-carb"><div class="ps-val">${totalC}g</div><div class="ps-lbl">Carbs</div></div>
+    <div class="ps-card ps-fat"><div class="ps-val">${totalF}g</div><div class="ps-lbl">Fat</div></div>
+  `;
+
+  const checkedCount = plan.meals.filter((_, i) => checked[activePlan + '_' + i]).length;
+  const totalMeals = plan.meals.length;
+  const pct = (checkedCount / totalMeals * 100).toFixed(0);
+
+  document.getElementById('planProgress').innerHTML = `
+    <div class="pp-header">
+      <span class="pp-title">Today's Progress</span>
+      <span class="pp-count">${checkedCount} of ${totalMeals} meals</span>
+    </div>
+    <div class="pp-bar">
+      <div class="pp-bar-fill" style="width:${pct}%"></div>
+    </div>
+  `;
+
+  const timeline = document.getElementById('planTimeline');
+  timeline.innerHTML = plan.meals.map((m, i) => {
+    const isChecked = checked[activePlan + '_' + i];
+    const tagClass = m.tag === 'shake' ? 'shake-tag' : m.tag === 'casein' ? 'casein-tag' : m.tag === 'snack' ? 'snack-tag' : 'meal-tag';
+    return `
+      <div class="plan-slot ${isChecked ? 'checked' : ''}">
+        <div class="ps-dot"></div>
+        <div class="ps-card-wrap">
+          <div class="ps-top">
+            <span class="ps-time">${m.time}</span>
+            <span class="ps-meal-name">${m.name}<span class="ps-tag ${tagClass}">${m.tagLabel}</span></span>
+            <span class="ps-icon">${m.icon}</span>
+          </div>
+          <div class="ps-desc">${m.desc}</div>
+          <div class="ps-macros">
+            <span><strong>${m.cal}</strong> cal</span>
+            <span><strong>${m.protein}g</strong> protein</span>
+            <span><strong>${m.carbs}g</strong> carbs</span>
+            <span><strong>${m.fat}g</strong> fat</span>
+          </div>
+          <div class="ps-actions">
+            <button class="ps-check-btn" onclick="togglePlanMeal('${activePlan}', ${i})">
+              ${isChecked ? '✓ Logged' : 'Eat This'}
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderGrabGo() {
+  const el = document.getElementById('grabGoList');
+  el.innerHTML = GRAB_GO_SNACKS.map((item, i) => {
+    if (item.section) {
+      return `<div class="gg-section">${item.section}</div>`;
+    }
+    return `
+      <div class="gg-card" onclick="logGrabGo(${i})">
+        <div class="gg-icon">${item.icon}</div>
+        <div class="gg-info">
+          <div class="gg-name">${item.name}</div>
+          <div class="gg-meta">${item.protein}g P · ${item.carbs}g C · ${item.fat}g F</div>
+        </div>
+        <div class="gg-cal">${item.cal}</div>
+      </div>`;
+  }).join('');
+}
+
+function logGrabGo(idx) {
+  const item = GRAB_GO_SNACKS[idx];
+  if (item.section) return;
+  const data = loadData();
+  const meals = getTodayMeals(data);
+  meals.push({
+    name: item.name,
+    cal: item.cal,
+    protein: item.protein,
+    carbs: item.carbs,
+    fat: item.fat,
+    icon: item.icon,
+    type: '',
+    time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  });
+  saveData(data);
+  render();
+}
+
+// ======== RENDER ========
+function render() {
+  const data = loadData();
+  const meals = getTodayMeals(data);
+  const settings = data.settings;
+
+  renderHeader();
+  renderRing(meals, settings);
+  renderMacros(meals);
+  renderQuickGrid();
+  renderMealLog(meals);
+  renderPlan();
+  renderGrabGo();
+  renderShakes();
+  renderWeight(data);
+  renderHistory(data);
+  renderCalendar();
+  renderWorkout();
+  renderSettings(settings);
+}
+
+function renderHeader() {
+  const d = new Date();
+  const opts = { weekday: 'long', month: 'short', day: 'numeric' };
+  document.getElementById('headerDate').textContent = d.toLocaleDateString('en-US', opts);
+}
+
+function renderRing(meals, settings) {
+  const total = meals.reduce((s, m) => s + (m.cal || 0), 0);
+  const target = settings.calTarget;
+  const pct = Math.min(total / target, 1);
+  const circumference = 2 * Math.PI * 85;
+  const el = document.getElementById('ringProgress');
+  el.style.strokeDasharray = circumference;
+  el.style.strokeDashoffset = circumference * (1 - pct);
+
+  if (pct >= 1) el.style.stroke = 'var(--green)';
+  else if (pct >= 0.7) el.style.stroke = 'var(--accent)';
+  else if (pct >= 0.4) el.style.stroke = 'var(--orange)';
+  else el.style.stroke = 'var(--red)';
+
+  document.getElementById('ringCal').textContent = total.toLocaleString();
+  document.getElementById('ringTarget').textContent = target.toLocaleString();
+
+  const rem = target - total;
+  const remEl = document.getElementById('ringRemaining');
+  if (rem > 0) {
+    remEl.innerHTML = `<strong>${rem.toLocaleString()}</strong> calories remaining`;
+  } else {
+    remEl.innerHTML = `<span style="color:var(--green)">&#10003; Goal reached!</span>`;
+  }
+}
+
+function renderMacros(meals) {
+  const p = meals.reduce((s, m) => s + (m.protein || 0), 0);
+  const c = meals.reduce((s, m) => s + (m.carbs || 0), 0);
+  const f = meals.reduce((s, m) => s + (m.fat || 0), 0);
+  document.getElementById('macroProtein').textContent = p + 'g';
+  document.getElementById('macroCarbs').textContent = c + 'g';
+  document.getElementById('macroFat').textContent = f + 'g';
+}
+
+function renderQuickGrid() {
+  const grid = document.getElementById('quickGrid');
+  grid.innerHTML = QUICK_ITEMS.map((item, i) => `
+    <button class="quick-btn ${item.type}" onclick="quickAdd(${i})">
+      <span class="qicon">${item.icon}</span>
+      <div class="qname">${item.name}</div>
+      <div class="qcal">${item.cal} cal &middot; ${item.protein}g protein</div>
+    </button>
+  `).join('');
+}
+
+function renderMealLog(meals) {
+  const el = document.getElementById('mealLog');
+  if (meals.length === 0) {
+    el.innerHTML = '<div class="empty-state">No meals logged yet today.<br>Tap a quick-add or use the + button.</div>';
+    return;
+  }
+  el.innerHTML = meals.slice().reverse().map((m, ri) => {
+    const i = meals.length - 1 - ri;
+    const bg = m.type === 'shake' ? 'var(--green-dim)' : m.type === 'casein' ? 'var(--purple-dim)' : 'var(--surface2)';
+    return `
+      <div class="meal-item">
+        <div class="mi-icon" style="background:${bg}">${m.icon || '🍽️'}</div>
+        <div class="mi-info">
+          <div class="mi-name">${m.name}</div>
+          <div class="mi-meta">${m.protein || 0}g P &middot; ${m.carbs || 0}g C &middot; ${m.fat || 0}g F &middot; ${m.time || ''}</div>
+        </div>
+        <div class="mi-cal">${m.cal}</div>
+        <button class="mi-del" onclick="deleteMeal(${i})" title="Remove">&times;</button>
+      </div>`;
+  }).join('');
+}
+
+function renderShakes() {
+  const postWorkout = SHAKE_RECIPES.filter(s => s.type === 'post-workout');
+  const casein = SHAKE_RECIPES.filter(s => s.type === 'casein');
+
+  document.getElementById('postWorkoutShakes').innerHTML = postWorkout.map(s => shakeCardHTML(s)).join('');
+  document.getElementById('caseinShakes').innerHTML = casein.map(s => shakeCardHTML(s)).join('');
+}
+
+function shakeCardHTML(s) {
+  const badgeClass = s.type === 'post-workout' ? 'post-workout' : 'casein-badge';
+  const badgeLabel = s.type === 'post-workout' ? 'Post-Workout' : 'Before Bed';
+  const encodedShake = encodeURIComponent(JSON.stringify(s));
+  return `
+    <div class="shake-card">
+      <div class="sc-header">
+        <div class="sc-title">${s.name}</div>
+        <span class="sc-badge ${badgeClass}">${badgeLabel}</span>
+      </div>
+      <div class="sc-macros">
+        <span><strong>${s.cal}</strong> cal</span>
+        <span><strong>${s.protein}g</strong> protein</span>
+        <span><strong>${s.carbs}g</strong> carbs</span>
+        <span><strong>${s.fat}g</strong> fat</span>
+      </div>
+      <ul class="sc-ingredients">
+        ${s.ingredients.map(i => `<li>${i}</li>`).join('')}
+      </ul>
+      <div class="sc-actions">
+        <button class="btn-primary" onclick='logShake(${encodedShake})'>Log This Shake</button>
+      </div>
+    </div>`;
+}
+
+function renderWeight(data) {
+  const s = data.settings;
+  const weights = data.weights || [];
+  const latest = weights.length > 0 ? weights[weights.length - 1].value : s.startWeight;
+
+  document.getElementById('wCurrent').textContent = latest + ' lbs';
+  document.getElementById('wGoal').textContent = s.goalWeight + ' lbs';
+  const gained = (latest - s.startWeight).toFixed(1);
+  document.getElementById('wGained').textContent = (gained >= 0 ? '+' : '') + gained + ' lbs';
+  document.getElementById('wpbStart').textContent = s.startWeight + ' lbs';
+  document.getElementById('wpbGoal').textContent = s.goalWeight + ' lbs';
+
+  const range = s.goalWeight - s.startWeight;
+  const progress = range > 0 ? Math.max(0, Math.min(100, ((latest - s.startWeight) / range) * 100)) : 0;
+  document.getElementById('wpbFill').style.width = progress + '%';
+  document.getElementById('wpbPct').innerHTML = `<strong>${progress.toFixed(0)}%</strong> of the way to ${s.goalWeight} lbs`;
+
+  const logEl = document.getElementById('weightLog');
+  if (weights.length === 0) {
+    logEl.innerHTML = '<div class="empty-state">No weight entries yet.</div>';
+  } else {
+    logEl.innerHTML = weights.slice().reverse().map((w, ri) => {
+      const i = weights.length - 1 - ri;
+      return `
+        <div class="wl-item">
+          <span class="wl-date">${formatDate(w.date)}</span>
+          <span class="wl-val">${w.value} lbs</span>
+          <button class="wl-del" onclick="deleteWeight(${i})" title="Remove">&times;</button>
+        </div>`;
+    }).join('');
+  }
+
+  drawWeightChart(data);
+}
+
+function renderHistory(data) {
+  const days = Object.entries(data.days)
+    .map(([date, meals]) => ({ date, meals, total: meals.reduce((s, m) => s + (m.cal || 0), 0) }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const target = data.settings.calTarget;
+
+  let streak = 0;
+  const sortedDays = [...days].sort((a, b) => b.date.localeCompare(a.date));
+  for (const d of sortedDays) {
+    if (d.total >= target * 0.9) streak++;
+    else break;
+  }
+
+  const banner = document.getElementById('streakBanner');
+  if (streak >= 2) {
+    banner.style.display = 'flex';
+    document.getElementById('streakText').textContent = `${streak}-day streak hitting your calories!`;
+  } else {
+    banner.style.display = 'none';
+  }
+
+  const el = document.getElementById('historyList');
+  if (days.length === 0) {
+    el.innerHTML = '<div class="empty-state">No history yet. Start logging meals!</div>';
+    return;
+  }
+
+  el.innerHTML = days.map(d => {
+    const pct = Math.min(d.total / target * 100, 100);
+    let color = 'var(--red)';
+    if (pct >= 100) color = 'var(--green)';
+    else if (pct >= 70) color = 'var(--accent)';
+    else if (pct >= 40) color = 'var(--orange)';
+    return `
+      <div class="history-item" style="flex-wrap:wrap;">
+        <div class="hi-left">
+          <div class="hi-date">${formatDate(d.date)}</div>
+          <div class="hi-count">${d.meals.length} meal${d.meals.length !== 1 ? 's' : ''}</div>
+        </div>
+        <div class="hi-cal" style="color:${color}">${d.total.toLocaleString()} cal</div>
+        <div class="hi-bar" style="width:100%;margin-top:8px;">
+          <div class="hi-bar-fill" style="width:${pct}%;background:${color};"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderSettings(settings) {
+  document.getElementById('setCalTarget').value = settings.calTarget;
+  document.getElementById('setProteinTarget').value = settings.proteinTarget;
+  document.getElementById('setStartWeight').value = settings.startWeight;
+  document.getElementById('setGoalWeight').value = settings.goalWeight;
+}
+
+// ======== ACTIONS ========
+function quickAdd(idx) {
+  const item = QUICK_ITEMS[idx];
+  const data = loadData();
+  const meals = getTodayMeals(data);
+  meals.push({
+    name: item.name,
+    cal: item.cal,
+    protein: item.protein,
+    carbs: item.carbs,
+    fat: item.fat,
+    icon: item.icon,
+    type: item.type,
+    time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  });
+  saveData(data);
+  render();
+}
+
+function logShake(encoded) {
+  const s = JSON.parse(decodeURIComponent(encoded));
+  const data = loadData();
+  const meals = getTodayMeals(data);
+  meals.push({
+    name: s.name,
+    cal: s.cal,
+    protein: s.protein,
+    carbs: s.carbs,
+    fat: s.fat,
+    icon: s.type === 'post-workout' ? '💪' : '🌙',
+    type: s.type === 'post-workout' ? 'shake' : 'casein',
+    time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  });
+  saveData(data);
+  switchTab('Today', document.querySelector('.tab-nav button'));
+  render();
+}
+
+function deleteMeal(idx) {
+  const data = loadData();
+  const meals = getTodayMeals(data);
+  meals.splice(idx, 1);
+  saveData(data);
+  render();
+}
+
+function openAddModal() {
+  document.getElementById('addModal').classList.add('open');
+  document.getElementById('mealName').focus();
+}
+
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('open');
+  document.getElementById('mealName').value = '';
+  document.getElementById('mealCal').value = '';
+  document.getElementById('mealProtein').value = '';
+  document.getElementById('mealCarbs').value = '';
+  document.getElementById('mealFat').value = '';
+}
+
+function addCustomMeal() {
+  const name = document.getElementById('mealName').value.trim();
+  const cal = parseInt(document.getElementById('mealCal').value) || 0;
+  const protein = parseInt(document.getElementById('mealProtein').value) || 0;
+  const carbs = parseInt(document.getElementById('mealCarbs').value) || 0;
+  const fat = parseInt(document.getElementById('mealFat').value) || 0;
+  if (!name || cal === 0) return;
+
+  const data = loadData();
+  const meals = getTodayMeals(data);
+  meals.push({
+    name, cal, protein, carbs, fat,
+    icon: '🍽️',
+    type: '',
+    time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  });
+  saveData(data);
+  closeAddModal();
+  render();
+}
+
+function logWeight() {
+  const input = document.getElementById('weightInput');
+  const val = parseFloat(input.value);
+  if (isNaN(val) || val < 50 || val > 500) return;
+
+  const data = loadData();
+  if (!data.weights) data.weights = [];
+  data.weights.push({ date: TODAY(), value: val });
+  saveData(data);
+  input.value = '';
+  render();
+}
+
+function deleteWeight(idx) {
+  const data = loadData();
+  data.weights.splice(idx, 1);
+  saveData(data);
+  render();
+}
+
+function saveSettings() {
+  const data = loadData();
+  data.settings.calTarget = parseInt(document.getElementById('setCalTarget').value) || 3000;
+  data.settings.proteinTarget = parseInt(document.getElementById('setProteinTarget').value) || 180;
+  data.settings.startWeight = parseFloat(document.getElementById('setStartWeight').value) || 160;
+  data.settings.goalWeight = parseFloat(document.getElementById('setGoalWeight').value) || 185;
+  saveData(data);
+  render();
+}
+
+function exportData() {
+  const data = loadData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'gains-tracker-export.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function clearAllData() {
+  if (confirm('Are you sure? This will delete ALL your tracking data.')) {
+    localStorage.removeItem(STORAGE_KEY);
+    render();
+  }
+}
+
+// ======== WEIGHT CHART (Canvas) ========
+function drawWeightChart(data) {
+  const canvas = document.getElementById('weightChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 180 * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width;
+  const H = 180;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const weights = (data.weights || []).slice(-30);
+  if (weights.length < 2) {
+    ctx.fillStyle = '#656d76';
+    ctx.font = '13px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Log at least 2 weights to see chart', W / 2, H / 2);
+    return;
+  }
+
+  const vals = weights.map(w => w.value);
+  const minV = Math.min(...vals, data.settings.startWeight) - 2;
+  const maxV = Math.max(...vals, data.settings.goalWeight) + 2;
+  const pad = { top: 20, right: 16, bottom: 30, left: 44 };
+  const cW = W - pad.left - pad.right;
+  const cH = H - pad.top - pad.bottom;
+
+  const xScale = (i) => pad.left + (i / (weights.length - 1)) * cW;
+  const yScale = (v) => pad.top + cH - ((v - minV) / (maxV - minV)) * cH;
+
+  // Grid lines
+  ctx.strokeStyle = '#d0d7de';
+  ctx.lineWidth = 1;
+  const gridSteps = 5;
+  for (let i = 0; i <= gridSteps; i++) {
+    const y = pad.top + (i / gridSteps) * cH;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+
+    const v = maxV - (i / gridSteps) * (maxV - minV);
+    ctx.fillStyle = '#656d76';
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(v.toFixed(0), pad.left - 8, y + 3);
+  }
+
+  // Goal line
+  const goalY = yScale(data.settings.goalWeight);
+  ctx.strokeStyle = 'rgba(26,127,55,0.4)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(pad.left, goalY);
+  ctx.lineTo(W - pad.right, goalY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#1a7f37';
+  ctx.font = '10px -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Goal', W - pad.right + 2, goalY + 3);
+
+  // Line
+  ctx.strokeStyle = '#0969da';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  weights.forEach((w, i) => {
+    const x = xScale(i);
+    const y = yScale(w.value);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Gradient fill
+  const gradient = ctx.createLinearGradient(0, pad.top, 0, H - pad.bottom);
+  gradient.addColorStop(0, 'rgba(9,105,218,0.15)');
+  gradient.addColorStop(1, 'rgba(9,105,218,0)');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  weights.forEach((w, i) => {
+    const x = xScale(i);
+    const y = yScale(w.value);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(xScale(weights.length - 1), H - pad.bottom);
+  ctx.lineTo(pad.left, H - pad.bottom);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dots
+  weights.forEach((w, i) => {
+    const x = xScale(i);
+    const y = yScale(w.value);
+    ctx.fillStyle = '#0969da';
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // X labels
+  ctx.fillStyle = '#656d76';
+  ctx.font = '9px -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  const labelEvery = Math.max(1, Math.floor(weights.length / 6));
+  weights.forEach((w, i) => {
+    if (i % labelEvery === 0 || i === weights.length - 1) {
+      const d = new Date(w.date + 'T12:00:00');
+      const label = (d.getMonth() + 1) + '/' + d.getDate();
+      ctx.fillText(label, xScale(i), H - pad.bottom + 16);
+    }
+  });
+}
+
+// ======== WORKOUT PROGRAMS ========
+const E = {
+  bench: { muscles: 'Chest, front delts, triceps', compound: true, how: '<ol><li>Lie flat on bench, feet flat on floor. Grip bar slightly wider than shoulder-width.</li><li>Unrack the bar with arms locked out. Pull your shoulder blades together and down — like putting them in your back pockets.</li><li>Lower the bar slowly to your mid-chest (nipple line). Elbows at roughly 45° angle from your body — NOT flared out to 90°.</li><li>Touch your chest lightly (don\'t bounce), then press straight up until arms are locked.</li><li>Breathe in on the way down, breathe out as you push up.</li></ol><span class="how-tip">Beginner tip: Start with just the bar (45 lbs) to learn the groove. Ask someone for a spot on heavy sets.</span>' },
+  pullup: { muscles: 'Lats, biceps, rear delts, core', compound: true, how: '<ol><li>Grab the bar with palms facing away, hands just outside shoulder width. If you can\'t do pull-ups yet, use the lat pulldown machine instead.</li><li>Hang with arms fully straight. Squeeze your shoulder blades down and back.</li><li>Pull yourself up by driving your elbows DOWN toward your hips — think about pulling with your back, not your arms.</li><li>Get your chin over the bar, pause for a beat, then lower slowly (3 seconds down).</li><li>Fully straighten your arms at the bottom before the next rep.</li></ol><span class="how-tip">Beginner tip: Can\'t do pull-ups? Use a lat pulldown machine with the same form cues. Or use a resistance band looped over the bar for assisted pull-ups.</span>' },
+  dbRow: { muscles: 'Lats, rhomboids, rear delts, biceps, core', compound: true, how: '<ol><li>Place one knee and same-side hand on a flat bench. Other foot on the floor, slightly back. Your back should be flat like a tabletop.</li><li>Hold a dumbbell in your free hand, arm hanging straight down.</li><li>Pull the dumbbell up toward your hip (NOT your shoulder). Think about driving your elbow toward the ceiling.</li><li>Squeeze your back at the top for 1 second, then lower slowly.</li><li>Keep your torso still — don\'t twist or rotate. That anti-rotation demand strengthens your core for throwing.</li></ol><span class="how-tip">Beginner tip: Use a lighter weight and focus on feeling your back muscles work. If you only feel it in your arm, the weight is too heavy.</span>' },
+  inclineDB: { muscles: 'Upper chest, front delts, triceps', compound: true, how: '<ol><li>Set bench to 30-45° incline. Sit back with a dumbbell in each hand resting on your thighs.</li><li>Kick the weights up one at a time to shoulder level. Press them up until arms are straight (but don\'t lock elbows hard).</li><li>Lower the dumbbells slowly out to the sides, elbows at about 45°. Go until you feel a stretch in your chest.</li><li>Press back up in a slight arc, bringing the dumbbells together at the top (like a triangle shape).</li></ol><span class="how-tip">Beginner tip: Incline targets your upper chest, which is often underdeveloped. Start lighter than flat bench — the angle makes it harder.</span>' },
+  facePull: { muscles: 'Rear delts, rotator cuff, mid traps', compound: false, how: '<ol><li>Set a cable machine with rope attachment at face height.</li><li>Grab the rope with both hands (thumbs pointing at you), step back until arms are straight and cable is taut.</li><li>Pull the rope toward your face, splitting the rope apart so your hands end up beside your ears.</li><li>Squeeze your shoulder blades together hard at the end. Your arms should make a "double bicep" pose.</li><li>Hold for 1 second, then slowly return to the start.</li></ol><span class="how-tip">Cavaliere calls this the #1 exercise for shoulder health. Light weight, high reps, perfect form. Do these every upper body day — your throwing arm will thank you.</span>' },
+  ezCurl: { muscles: 'Biceps (short & long head)', compound: false, how: '<ol><li>Stand holding an EZ-bar (the curved bar) with an underhand grip on the inner angled grips.</li><li>Start with arms fully straight, elbows pinned to your sides.</li><li>Curl the bar up by bending only at the elbows. Don\'t swing your body or let your elbows drift forward.</li><li>Squeeze your biceps hard at the top, then lower slowly (2-3 seconds down).</li></ol><span class="how-tip">Beginner tip: If you\'re swinging the weight, it\'s too heavy. Your upper arms should stay completely still — only your forearms move.</span>' },
+  tricepOH: { muscles: 'Triceps (long head emphasis)', compound: false, how: '<ol><li>Face away from a cable machine. Grab the rope attachment overhead with both hands.</li><li>Step forward into a staggered stance. Lean slightly forward, upper arms by your ears.</li><li>Extend your arms forward and up until they\'re straight, stretching the rope apart at the top.</li><li>Slowly bend your elbows to return to the start. Keep your upper arms still — only your forearms move.</li></ol><span class="how-tip">The long head of the tricep is the biggest part of your arm. It gets stretched in this overhead position, which means more muscle growth.</span>' },
+  bandER: { muscles: 'Rotator cuff (infraspinatus, teres minor)', compound: false, how: '<ol><li>Hold a light resistance band in one hand. Pin that elbow tight against your side at 90°.</li><li>Start with your hand pointing across your stomach toward the other hip.</li><li>Rotate your forearm outward (away from your body) while keeping your elbow glued to your side.</li><li>Go as far as comfortable, pause, then slowly return. This should feel like a gentle burn, never sharp pain.</li></ol><span class="how-tip">NON-NEGOTIABLE for baseball players. Cavaliere: this protects your rotator cuff from the stress of throwing. Use a light band — this is about joint health, not ego.</span>' },
+  bandPA: { muscles: 'Rear delts, mid/lower traps', compound: false, how: '<ol><li>Hold a band in front of you at shoulder height with both hands, arms straight.</li><li>Pull the band apart by squeezing your shoulder blades together, bringing your hands out to your sides.</li><li>Hold for 1 second when the band touches your chest, then slowly return.</li></ol><span class="how-tip">Keep your arms straight the entire time. Think about moving from your shoulder blades, not your hands.</span>' },
+  boxJump: { muscles: 'Quads, glutes, hamstrings, calves (explosive)', compound: true, how: '<ol><li>Stand facing a sturdy box or platform (start with 18-20" height). Feet shoulder-width apart.</li><li>Quickly dip into a quarter squat, swing your arms back, then EXPLODE up.</li><li>Jump onto the box, landing softly with both feet fully on the surface. Land in a half-squat position.</li><li>Stand up fully on top of the box. Step down (don\'t jump down) one foot at a time.</li><li>Reset completely between every rep. These are about max effort, not speed.</li></ol><span class="how-tip">Cavaliere: Explosive hip extension transfers directly to batting power and throwing velocity. Focus on jumping HIGH, not fast. Full reset between reps.</span>' },
+  squat: { muscles: 'Quads, glutes, hamstrings, core, lower back', compound: true, how: '<ol><li>Set the barbell on your upper traps (not your neck). Grip the bar outside shoulder-width, elbows pulled under the bar.</li><li>Step back with feet shoulder-width apart, toes pointed slightly out (15-30°).</li><li>Take a deep breath into your belly and brace your core HARD — like someone is about to punch your stomach.</li><li>Sit down and back like you\'re sitting into a chair. Push your knees out over your toes. Keep your chest up and back flat.</li><li>Go down until your hip crease is at or just below your knees (parallel). Don\'t round your lower back.</li><li>Drive up through your whole foot (not just toes). Squeeze your glutes at the top. Breathe out.</li></ol><span class="how-tip">Nippard: The king of all exercises. Start with just the bar or a goblet squat with a dumbbell until your form is solid. Film yourself from the side to check depth.</span>' },
+  rdl: { muscles: 'Hamstrings, glutes, lower back, grip', compound: true, how: '<ol><li>Stand holding a barbell at hip level with an overhand grip, feet hip-width apart. Slight bend in your knees.</li><li>Push your hips STRAIGHT BACK like you\'re closing a car door with your butt. The bar stays close to your legs — it should almost brush your thighs and shins.</li><li>Keep your back FLAT the entire time (no rounding). Lower until you feel a deep stretch in your hamstrings — usually around mid-shin for most people.</li><li>Drive your hips forward to stand back up, squeezing your glutes hard at the top.</li><li>The bar never touches the floor between reps. Your knees stay in the same slightly bent position throughout.</li></ol><span class="how-tip">This is NOT a squat — your hips go BACK, not DOWN. Imagine you have a rope tied to your hips pulling you backward. Start with light weight and really feel the hamstring stretch.</span>' },
+  bss: { muscles: 'Quads, glutes, hamstrings (each leg)', compound: true, how: '<ol><li>Stand about 2 feet in front of a bench. Place the top of one foot on the bench behind you.</li><li>Most of your weight should be on your front foot. Your front foot should be far enough forward that your knee doesn\'t go way past your toes.</li><li>Lower straight down by bending your front knee until your back knee nearly touches the ground.</li><li>Push through your front foot to stand back up. Keep your torso upright the whole time.</li><li>Do all reps on one leg, then switch.</li></ol><span class="how-tip">Cavaliere: Single-leg strength directly improves on-field performance — sprinting, fielding, lateral movement. Hold dumbbells at your sides once bodyweight gets easy.</span>' },
+  legCurl: { muscles: 'Hamstrings (knee flexion)', compound: false, how: '<ol><li>Lie face down on the machine (or sit in a seated leg curl). Adjust the pad so it sits on your lower calves, just above your ankles.</li><li>Curl your heels toward your butt by bending your knees. Squeeze your hamstrings hard at the top.</li><li>Lower slowly (3 seconds) — the slow lowering is where the muscle growth happens.</li><li>Don\'t let the weight stack slam at the bottom; keep tension the whole time.</li></ol><span class="how-tip">RP: Direct hamstring work prevents hamstring pulls when sprinting. The slow lowering (eccentric) is the most important part.</span>' },
+  calfRaise: { muscles: 'Calves (gastrocnemius when standing, soleus when seated)', compound: false, how: '<ol><li>Stand on a step or calf raise machine with the balls of your feet on the edge, heels hanging off.</li><li>Lower your heels as far down as possible — get a full stretch at the bottom (2 seconds).</li><li>Push up onto your toes as high as you can. Pause at the top and squeeze hard (1 second).</li><li>Slowly lower back down. Full range of motion is key for calves.</li></ol><span class="how-tip">Nippard: Calves need higher volume and full range of motion to grow. Don\'t bounce — slow, controlled reps with a pause at top and bottom.</span>' },
+  pallof: { muscles: 'Core (anti-rotation), obliques, deep stabilizers', compound: false, how: '<ol><li>Set a cable machine to chest height. Stand sideways to the machine holding the handle with both hands at your chest.</li><li>Step away until the cable is taut and trying to pull you toward the machine.</li><li>Press the handle straight out in front of your chest with arms fully extended. RESIST the cable pulling you to the side — your core should be fighting hard.</li><li>Hold arms extended for 2 seconds, then bring the handle back to your chest. That\'s one rep.</li><li>Do all reps facing one direction, then turn around and repeat on the other side.</li></ol><span class="how-tip">Cavaliere: Anti-rotation core strength is what generates rotational POWER for hitting and throwing. This builds the foundation that makes your swing and throw explosive.</span>' },
+  deadBug: { muscles: 'Core (deep stabilizers, transverse abdominis)', compound: false, how: '<ol><li>Lie on your back. Raise your arms straight up toward the ceiling and bring your knees up so your thighs are vertical and shins are parallel to the floor (tabletop position).</li><li>Press your lower back FLAT into the floor — there should be zero gap between your back and the ground. This is the key.</li><li>Slowly extend one arm overhead and the OPPOSITE leg straight out at the same time. Go as far as you can WITHOUT your lower back arching off the floor.</li><li>Bring them back to the start, then switch sides. Move slowly — this is about control, not speed.</li></ol><span class="how-tip">If your lower back pops up off the floor, you went too far. Shorten your range of motion until your core is strong enough.</span>' },
+  dbBench: { muscles: 'Chest, front delts, triceps', compound: true, how: '<ol><li>Sit on a flat bench with a dumbbell on each thigh. Kick them up one at a time as you lie back.</li><li>Start with arms extended, dumbbells above your chest, palms facing forward.</li><li>Lower the dumbbells slowly to the sides of your chest, elbows at about 45°. Go a little deeper than barbell bench — feel the stretch in your chest.</li><li>Press up and slightly inward so the dumbbells almost touch at the top.</li></ol><span class="how-tip">Nippard: Dumbbells let each arm work independently and allow more range of motion than a barbell. Great for building a balanced chest.</span>' },
+  cableRow: { muscles: 'Mid back, lats, rhomboids, biceps', compound: true, how: '<ol><li>Sit at a cable row machine with your feet on the platform, knees slightly bent. Grab the handle.</li><li>Sit up tall with a flat back. Arms fully extended in front of you — feel the stretch in your back.</li><li>Pull the handle toward your belly button by squeezing your shoulder blades together. Drive your elbows straight back past your body.</li><li>Hold the squeezed position for 1 second, then slowly extend your arms back out.</li><li>Don\'t lean forward and back to swing the weight — your torso stays still.</li></ol><span class="how-tip">RP: Think about your hands as hooks — pull with your back, not your arms. You should feel this in the middle of your back between your shoulder blades.</span>' },
+  landmine: { muscles: 'Upper chest, front delts, triceps, core', compound: true, how: '<ol><li>Place one end of a barbell in a landmine holder or corner of a wall. Load the other end.</li><li>Stand holding the loaded end with both hands at chest height (or one hand at a time for single-arm).</li><li>Press the bar up and forward at an angle. It will travel in an arc. Lock your arms out at the top.</li><li>Lower it back to your chest slowly.</li><li>Keep your core tight and don\'t arch your back.</li></ol><span class="how-tip">Cavaliere: This is the #1 pressing alternative for throwing athletes. It trains the push pattern without the shoulder stress of overhead pressing. Your shoulders will stay healthy.</span>' },
+  latRaise: { muscles: 'Side delts (lateral head)', compound: false, how: '<ol><li>Stand holding light dumbbells at your sides (or use a cable from behind your body).</li><li>With a very slight bend in your elbows, raise your arms out to the sides until they\'re parallel to the floor.</li><li>Lead with your elbows, not your hands — imagine pouring water out of a pitcher at the top.</li><li>Lower slowly (3 seconds down). Don\'t swing or use momentum.</li></ol><span class="how-tip">Nippard: Side delts respond best to high reps (15-20) with strict form. Using cables provides constant tension. Don\'t go heavier than you can control — ego lifting ruins this exercise.</span>' },
+  inclineCurl: { muscles: 'Biceps (long head emphasis, stretched position)', compound: false, how: '<ol><li>Set a bench to 45-60° incline. Sit back with a dumbbell in each hand, arms hanging straight down.</li><li>Your arms will be slightly behind your body — this is the stretch position that makes this exercise special.</li><li>Curl both dumbbells up by bending at the elbows. Don\'t let your elbows drift forward.</li><li>Squeeze at the top, then lower very slowly (3-4 seconds).</li></ol><span class="how-tip">RP: The stretched position creates more muscle damage and growth stimulus than standard curls. The slow lowering is critical — that\'s where the magic happens.</span>' },
+  pushdown: { muscles: 'Triceps (lateral head emphasis)', compound: false, how: '<ol><li>Stand at a cable machine with a rope attachment set at the top.</li><li>Grab the rope with both hands, elbows pinned tight to your sides at 90°.</li><li>Push the rope down by straightening your arms. At the bottom, pull the rope apart slightly.</li><li>Squeeze your triceps hard, then slowly let your arms bend back to 90°. Your elbows don\'t move — only your forearms.</li></ol><span class="how-tip">Keep your shoulders down and elbows glued to your ribs. If your elbows flare out or you lean over the weight, it\'s too heavy.</span>' },
+  hammerCurl: { muscles: 'Brachialis, brachioradialis, biceps', compound: false, how: '<ol><li>Stand holding dumbbells at your sides with palms facing inward (neutral/hammer grip).</li><li>Curl both dumbbells up keeping the palms-facing-in grip the whole time. Elbows stay pinned to your sides.</li><li>Squeeze at the top, lower slowly.</li></ol><span class="how-tip">RP: Hammer curls build the brachialis which sits under the bicep and pushes it up, making your arms look thicker from the front. Great forearm builder too.</span>' },
+  ytw: { muscles: 'Lower traps, mid traps, rotator cuff', compound: false, how: '<ol><li>Lie face down on an incline bench (30-45°) with very light dumbbells (2-5 lbs) or no weight.</li><li>Y: Raise arms up and out at a Y angle (thumbs up). Squeeze shoulder blades. Lower slowly.</li><li>T: Raise arms straight out to the sides (thumbs up). Squeeze shoulder blades. Lower slowly.</li><li>W: Start with elbows bent at 90°, pull elbows back and rotate forearms up (like a field goal). Squeeze.</li><li>Do 8 reps of each letter without rest between them.</li></ol><span class="how-tip">Cavaliere: These strengthen the scapular stabilizers that protect your shoulder during throwing. Use very light weight — if it\'s not burning by rep 6, you\'re doing it right.</span>' },
+  medBall: { muscles: 'Obliques, core, hips (rotational power)', compound: true, how: '<ol><li>Stand sideways to a wall holding a medicine ball (6-10 lbs) at waist height.</li><li>Load your back hip by rotating away from the wall slightly, then EXPLOSIVELY rotate and slam/throw the ball into the wall.</li><li>Catch the ball on the rebound and immediately reset. Each rep should be MAX effort.</li><li>The power comes from your HIPS, not your arms. Think about your hip snapping forward — same as a batting swing or pitch.</li></ol><span class="how-tip">Cavaliere: This is the most sport-specific exercise for baseball. The hip-to-hand power transfer is identical to hitting and throwing. Go 100% effort every rep.</span>' },
+  trapDL: { muscles: 'Quads, glutes, hamstrings, traps, core, grip', compound: true, how: '<ol><li>Stand in the center of a trap bar (hex bar) with feet hip-width apart.</li><li>Push your hips back and bend your knees to grab the handles. Your shoulders should be over the handles, back flat, chest up.</li><li>Take a big breath, brace your core, and drive through your feet to stand up. Push the floor away from you.</li><li>Stand tall and squeeze your glutes at the top. Don\'t lean back.</li><li>Push your hips back and bend your knees to lower the bar back to the ground. Reset between every rep.</li></ol><span class="how-tip">Nippard: The trap bar is safer and more beginner-friendly than a conventional deadlift. It keeps the weight at your sides instead of in front of you, reducing lower back stress. Great total-body strength builder.</span>' },
+  legPress: { muscles: 'Quads, glutes, hamstrings', compound: true, how: '<ol><li>Sit in the leg press machine. Place feet shoulder-width apart on the platform, about halfway up.</li><li>Unlock the safeties. Slowly lower the platform by bending your knees toward your chest.</li><li>Go down until your knees are at about 90° (don\'t let your lower back round off the pad).</li><li>Press through your whole foot to push the platform back up. Don\'t lock your knees completely at the top.</li></ol><span class="how-tip">RP: Leg press lets you load your quads heavy without the spinal fatigue of squats. Keep your lower back pressed into the pad — if it lifts, you\'re going too deep.</span>' },
+  hipThrust: { muscles: 'Glutes (primary), hamstrings', compound: true, how: '<ol><li>Sit on the floor with your upper back against a bench. Roll a barbell over your legs to your hip crease (use a pad for comfort).</li><li>Plant your feet flat on the floor, about hip-width, close enough that your shins are vertical at the top.</li><li>Drive through your heels and squeeze your glutes to push your hips up until your body makes a straight line from shoulders to knees.</li><li>Squeeze your glutes HARD at the top for 2 seconds. Don\'t hyperextend your lower back — stop when your body is flat.</li><li>Lower your hips back down slowly and repeat.</li></ol><span class="how-tip">Nippard: The hip thrust is the best glute isolation exercise. Strong glutes = faster sprints, more explosive first step, and more batting power. If no barbell, use a heavy dumbbell on your lap.</span>' },
+  nordic: { muscles: 'Hamstrings (eccentric focus)', compound: false, how: '<ol><li>Kneel on a pad. Have a partner hold your ankles, or hook your feet under a barbell or heavy dumbbell.</li><li>Keep your body in a straight line from your knees to your head. Arms in front of you ready to catch yourself.</li><li>SLOWLY lean forward as far as you can control by straightening at the knees. Fight gravity the whole way — this should take 3-5 seconds.</li><li>When you can\'t hold it anymore, catch yourself with your hands and push back up to the start.</li><li>Beginners: just do the slow lowering (eccentric). Over weeks, you\'ll be able to go lower and lower.</li></ol><span class="how-tip">Cavaliere: The #1 exercise for hamstring injury prevention in sprinting athletes. Even if you can only lower a few inches, the eccentric strength protects you. Progress slowly over weeks.</span>' },
+  calfSeated: { muscles: 'Calves (soleus — deeper muscle)', compound: false, how: '<ol><li>Sit in a seated calf raise machine with the pad on your lower thighs. Balls of your feet on the platform, heels hanging off.</li><li>Lower your heels as far as possible — full stretch (2 seconds at the bottom).</li><li>Push up onto your toes as high as you can, squeeze hard at the top (1 second).</li><li>Seated position targets the soleus (deeper calf muscle) which standing calf raises miss.</li></ol><span class="how-tip">RP: Soleus actually makes up about 60% of your calf size. Seated and standing calf raises together cover both calf muscles. Full range of motion is everything for calves.</span>' },
+  woodchop: { muscles: 'Obliques, core (rotational)', compound: false, how: '<ol><li>Set a cable at the highest position. Stand sideways to the machine, feet shoulder-width apart.</li><li>Grab the handle with both hands. Arms fairly straight.</li><li>Pull the cable diagonally across your body from high to low — rotating your torso while keeping your hips fairly stable.</li><li>The movement comes from your core rotating, NOT your arms pulling. Control the cable back up slowly.</li><li>Do all reps one direction, then face the other way.</li></ol><span class="how-tip">Cavaliere: Rotational core strength for throwing and batting power. The key is resisting with your core, not muscling it with your arms. Your hips stay relatively still while your torso rotates.</span>' },
+  abWheel: { muscles: 'Rectus abdominis, deep core (anti-extension)', compound: false, how: '<ol><li>Kneel on a mat holding an ab wheel (or barbell with round plates). Start with the wheel directly under your shoulders.</li><li>Brace your core and squeeze your glutes. Slowly roll the wheel forward, extending your body toward the floor.</li><li>Go only as far as you can while keeping your lower back from sagging. For beginners, this might only be 12-18 inches.</li><li>Pull the wheel back to the start by squeezing your abs — think about pulling your belly button to your spine.</li><li>No ab wheel? Do a plank: hold a push-up position on your forearms for 30-45 seconds with a flat back.</li></ol><span class="how-tip">Nippard: The ab wheel is one of the best core exercises because it trains anti-extension. If your lower back sags or hurts, you went too far. Shorten the range until you\'re stronger.</span>' },
+};
+
+const WORKOUT_PROGRAMS = {
+  strength: {
+    label: 'Strength + Hypertrophy',
+    principles: [
+      { icon: '🔬', text: '<strong>RP Volume:</strong> 12-16 sets/muscle/week at MEV-MAV range. Progressive overload each week, deload every 4th week (cut weight by 40%, same reps).' },
+      { icon: '📐', text: '<strong>Nippard Rep Ranges:</strong> Compounds 4-8 reps (strength), accessories 8-15 reps (hypertrophy). RPE 7-9 means you could do 1-3 more reps but stop.' },
+      { icon: '⚾', text: '<strong>Athlean-X Baseball:</strong> Rotator cuff prehab every session. No heavy overhead press — use landmine press instead. Emphasis on hip power + anti-rotation core.' },
+      { icon: '📅', text: '<strong>Schedule:</strong> Mon/Tue/Thu/Fri. Leaves Wed + weekends for practice, games, and recovery.' },
+      { icon: '📝', text: '<strong>What is RPE?</strong> Rate of Perceived Exertion. RPE 8 means you stop with 2 reps left in the tank. RPE 9 means 1 rep left. RPE 10 is absolute failure (avoid for now).' },
+      { icon: '📈', text: '<strong>How to progress:</strong> Each week try to add 1 rep to each set OR add 2.5-5 lbs to the bar. When you hit the top of the rep range on all sets, add weight and drop back to the bottom of the range.' },
+    ],
+    days: [
+      {
+        day: 1, name: 'Upper A — Strength', sub: 'Monday · Chest & Back focus · ~50 min',
+        groups: [
+          { title: 'Compound Strength (do these first — they\'re the most important)', exercises: [
+            { name: 'Barbell Bench Press', detail: '4 × 5-6 · RPE 8 · 3 min rest', ...E.bench, tags: ['jn','compound'] },
+            { name: 'Pull-Ups or Lat Pulldown', detail: '4 × 6-8 · RPE 8 · 2.5 min rest', ...E.pullup, tags: ['jn','compound'] },
+            { name: 'Dumbbell Row (one-arm)', detail: '3 × 8-10 each arm · RPE 8 · 90s rest', ...E.dbRow, tags: ['ax','compound'] },
+          ]},
+          { title: 'Hypertrophy Accessories (lighter weight, more reps, build muscle)', exercises: [
+            { name: 'Incline Dumbbell Press', detail: '3 × 10-12 · RPE 8 · 90s rest', ...E.inclineDB, tags: ['rp','compound'] },
+            { name: 'Cable Face Pulls', detail: '3 × 15-20 · RPE 7 · 60s rest', ...E.facePull, tags: ['ax'] },
+            { name: 'EZ-Bar Curl', detail: '3 × 10-12 · RPE 8 · 60s rest', ...E.ezCurl, tags: ['jn'] },
+            { name: 'Overhead Tricep Extension (cable)', detail: '3 × 12-15 · RPE 8 · 60s rest', ...E.tricepOH, tags: ['rp'] },
+          ]},
+          { title: 'Baseball Prehab (never skip — protects your throwing arm)', exercises: [
+            { name: 'Band External Rotation', detail: '2 × 15-20 each arm · light band', ...E.bandER, tags: ['ax'] },
+            { name: 'Band Pull-Aparts', detail: '2 × 20 · light band', ...E.bandPA, tags: ['ax'] },
+          ]},
+        ]
+      },
+      {
+        day: 2, name: 'Lower A — Strength + Power', sub: 'Tuesday · Quads & Glutes focus · ~50 min',
+        groups: [
+          { title: 'Power (do first when you\'re fresh — max effort, full rest)', exercises: [
+            { name: 'Box Jumps', detail: '3 × 5 · max effort · 90s rest', ...E.boxJump, tags: ['ax','compound'] },
+          ]},
+          { title: 'Compound Strength', exercises: [
+            { name: 'Barbell Back Squat', detail: '4 × 5-6 · RPE 8 · 3 min rest', ...E.squat, tags: ['jn','compound'] },
+            { name: 'Romanian Deadlift (RDL)', detail: '3 × 8-10 · RPE 8 · 2 min rest', ...E.rdl, tags: ['rp','compound'] },
+          ]},
+          { title: 'Hypertrophy Accessories', exercises: [
+            { name: 'Bulgarian Split Squat', detail: '3 × 10-12 each leg · RPE 8 · 90s rest', ...E.bss, tags: ['ax','compound'] },
+            { name: 'Leg Curl (seated or lying)', detail: '3 × 12-15 · RPE 8 · 60s rest', ...E.legCurl, tags: ['rp'] },
+            { name: 'Standing Calf Raises', detail: '4 × 12-15 · RPE 9 · 60s rest', ...E.calfRaise, tags: ['jn'] },
+          ]},
+          { title: 'Core (anti-rotation = baseball power)', exercises: [
+            { name: 'Pallof Press', detail: '3 × 10 each side · 45s rest', ...E.pallof, tags: ['ax'] },
+            { name: 'Dead Bugs', detail: '2 × 10 each side', ...E.deadBug, tags: ['rp'] },
+          ]},
+        ]
+      },
+      { day: 3, name: 'Rest / Practice', sub: 'Wednesday · Active recovery, stretching, baseball practice', groups: [] },
+      {
+        day: 4, name: 'Upper B — Hypertrophy', sub: 'Thursday · Shoulders & Arms focus · ~50 min',
+        groups: [
+          { title: 'Compound Volume (slightly lighter than Monday, more reps)', exercises: [
+            { name: 'Dumbbell Bench Press', detail: '3 × 8-12 · RPE 8 · 2 min rest', ...E.dbBench, tags: ['jn','compound'] },
+            { name: 'Seated Cable Row', detail: '3 × 10-12 · RPE 8 · 90s rest', ...E.cableRow, tags: ['rp','compound'] },
+            { name: 'Landmine Press', detail: '3 × 10-12 · RPE 8 · 90s rest', ...E.landmine, tags: ['ax','compound'] },
+          ]},
+          { title: 'Hypertrophy Isolation', exercises: [
+            { name: 'Lateral Raises (cable or dumbbell)', detail: '3 × 15-20 · RPE 8 · 60s rest', ...E.latRaise, tags: ['jn'] },
+            { name: 'Incline Dumbbell Curl', detail: '3 × 10-12 · RPE 8 · 60s rest', ...E.inclineCurl, tags: ['rp'] },
+            { name: 'Tricep Pushdown (rope)', detail: '3 × 12-15 · RPE 8 · 60s rest', ...E.pushdown, tags: ['jn'] },
+            { name: 'Hammer Curls', detail: '2 × 12-15 · RPE 8 · 60s rest', ...E.hammerCurl, tags: ['rp'] },
+          ]},
+          { title: 'Baseball Prehab', exercises: [
+            { name: 'Band External Rotation', detail: '2 × 15-20 each arm · light band', ...E.bandER, tags: ['ax'] },
+            { name: 'Prone Y-T-W Raises', detail: '2 × 8 each position · light DB (2-5 lbs)', ...E.ytw, tags: ['ax'] },
+          ]},
+        ]
+      },
+      {
+        day: 5, name: 'Lower B — Hypertrophy + Power', sub: 'Friday · Posterior chain focus · ~50 min',
+        groups: [
+          { title: 'Power (max effort — do first)', exercises: [
+            { name: 'Med Ball Rotational Slam', detail: '3 × 6 each side · max effort · 60s rest', ...E.medBall, tags: ['ax','compound'] },
+          ]},
+          { title: 'Compound Volume', exercises: [
+            { name: 'Trap Bar Deadlift', detail: '4 × 6-8 · RPE 8 · 3 min rest', ...E.trapDL, tags: ['jn','compound'] },
+            { name: 'Leg Press', detail: '3 × 10-12 · RPE 9 · 2 min rest', ...E.legPress, tags: ['rp','compound'] },
+          ]},
+          { title: 'Hypertrophy Accessories', exercises: [
+            { name: 'Hip Thrust', detail: '3 × 10-12 · RPE 8 · 90s rest', ...E.hipThrust, tags: ['jn','compound'] },
+            { name: 'Nordic Hamstring Curl', detail: '3 × 5-8 (slow eccentric) · RPE 8 · 90s rest', ...E.nordic, tags: ['ax'] },
+            { name: 'Seated Calf Raises', detail: '4 × 15-20 · RPE 9 · 45s rest', ...E.calfSeated, tags: ['rp'] },
+          ]},
+          { title: 'Core (rotation + anti-extension)', exercises: [
+            { name: 'Cable Woodchop', detail: '3 × 10 each side · 45s rest', ...E.woodchop, tags: ['ax'] },
+            { name: 'Ab Wheel Rollout (or Plank)', detail: '3 × 8-10 · 60s rest', ...E.abWheel, tags: ['jn'] },
+          ]},
+        ]
+      },
+      { day: 6, name: 'Rest / Practice / Game', sub: 'Saturday · Baseball or active recovery', groups: [] },
+      { day: 7, name: 'Full Rest', sub: 'Sunday · Sleep, eat, recover', groups: [] },
+    ],
+    volume: [
+      { muscle: 'Chest', sets: 13, note: 'MEV-MAV range' },
+      { muscle: 'Back', sets: 16, note: 'MAV (rows + pulls)' },
+      { muscle: 'Shoulders (side/rear)', sets: 12, note: 'Plus prehab work' },
+      { muscle: 'Quads', sets: 14, note: 'Squat + leg press + split squat' },
+      { muscle: 'Hamstrings', sets: 12, note: 'RDL + curls + Nordics' },
+      { muscle: 'Glutes', sets: 10, note: 'Overlap from squats + hip thrust' },
+      { muscle: 'Biceps', sets: 11, note: 'Direct + pull compound overlap' },
+      { muscle: 'Triceps', sets: 12, note: 'Direct + press compound overlap' },
+      { muscle: 'Calves', sets: 8, note: 'Standing + seated' },
+      { muscle: 'Core', sets: 11, note: 'Anti-rotation + woodchops + rollouts' },
+    ]
+  },
+  offseason: {
+    label: 'Off-Season Mass',
+    principles: [
+      { icon: '📈', text: '<strong>RP Volume:</strong> Push to MAV at 16-20 sets/muscle/week. 5-week mesocycles with deload week 6.' },
+      { icon: '💪', text: '<strong>Nippard Progression:</strong> Add 1-2 sets per muscle per week across the mesocycle. Higher RPE (8-10).' },
+      { icon: '⚾', text: '<strong>Athlean-X:</strong> Off-season = build your foundation. OK to add overhead pressing since throwing volume is lower.' },
+      { icon: '📅', text: '<strong>Schedule:</strong> 5 days/week. Upper/Lower/Rest/Push+Hinge/Pull+Squat. Max growth phase.' },
+      { icon: '📝', text: '<strong>Mesocycle:</strong> 5 weeks of progressively harder training, then 1 deload week (reduce weight by 40%, same reps). Then start a new cycle.' },
+    ],
+    days: [
+      {
+        day: 1, name: 'Upper — Heavy', sub: 'Monday · Strength emphasis · ~55 min',
+        groups: [
+          { title: 'Primary Compound Lifts', exercises: [
+            { name: 'Barbell Bench Press', detail: '4 × 4-6 · RPE 9 · 3 min rest', ...E.bench, tags: ['jn','compound'] },
+            { name: 'Barbell Row (Pendlay)', detail: '4 × 6-8 · RPE 8 · 2.5 min rest', muscles: 'Lats, rhomboids, rear delts, biceps, lower back', compound: true, how: '<ol><li>Stand with feet shoulder-width, bar over mid-foot. Hinge at the hips so your torso is nearly parallel to the floor.</li><li>Grab the bar with an overhand grip slightly wider than shoulder-width.</li><li>Keep your back flat. Explosively row the bar to your lower chest, driving your elbows straight back.</li><li>Lower the bar ALL the way to the floor. Reset and repeat (each rep starts from a dead stop).</li></ol><span class="how-tip">The dead stop on each rep prevents cheating. Keep your torso angle fixed — don\'t stand up to swing the weight.</span>', tags: ['jn','compound'] },
+            { name: 'Dumbbell Shoulder Press', detail: '3 × 8-10 · RPE 8 · 2 min rest', muscles: 'Front delts, side delts, triceps', compound: true, how: '<ol><li>Sit on a bench with back support set at 90°. Hold dumbbells at shoulder level, palms facing forward.</li><li>Press the dumbbells straight up until your arms are extended. Don\'t lock your elbows hard.</li><li>Lower slowly back to shoulder level. The dumbbells should end at about ear height.</li></ol><span class="how-tip">Off-season only — OK to overhead press when you\'re not throwing regularly. During season, use landmine press instead.</span>', tags: ['ax','compound'] },
+          ]},
+          { title: 'Accessories', exercises: [
+            { name: 'Weighted Chin-Ups', detail: '3 × 6-8 · RPE 8 · 2 min rest', ...E.pullup, tags: ['rp','compound'] },
+            { name: 'Cable Lateral Raise', detail: '4 × 15-20 · RPE 8 · 60s rest', ...E.latRaise, tags: ['jn'] },
+            { name: 'Barbell Curl', detail: '3 × 8-10 · RPE 8 · 60s rest', ...E.ezCurl, tags: ['rp'] },
+            { name: 'Close-Grip Bench Press', detail: '3 × 8-10 · RPE 8 · 90s rest', muscles: 'Triceps, chest, front delts', compound: true, how: '<ol><li>Same as regular bench press but grip the bar about shoulder-width (narrower). Elbows stay close to your body.</li><li>Lower the bar to your lower chest. Elbows tuck tight to your sides.</li><li>Press up, focusing on squeezing your triceps.</li></ol><span class="how-tip">This is a compound movement that\'s one of the best tricep builders. Also strengthens your bench press lockout.</span>', tags: ['jn','compound'] },
+            { name: 'Face Pulls', detail: '3 × 15-20 · RPE 7 · 60s rest', ...E.facePull, tags: ['ax'] },
+          ]},
+        ]
+      },
+      {
+        day: 2, name: 'Lower — Heavy', sub: 'Tuesday · Squat focus · ~55 min',
+        groups: [
+          { title: 'Primary Compound Lifts', exercises: [
+            { name: 'Barbell Back Squat', detail: '4 × 4-6 · RPE 9 · 3 min rest', ...E.squat, tags: ['jn','compound'] },
+            { name: 'Barbell RDL', detail: '4 × 8-10 · RPE 8 · 2.5 min rest', ...E.rdl, tags: ['rp','compound'] },
+          ]},
+          { title: 'Accessories', exercises: [
+            { name: 'Leg Press', detail: '3 × 10-15 · RPE 9 · 2 min rest', ...E.legPress, tags: ['rp','compound'] },
+            { name: 'Leg Curl', detail: '3 × 10-12 · RPE 8 · 60s rest', ...E.legCurl, tags: ['rp'] },
+            { name: 'Standing Calf Raise', detail: '4 × 10-15 · RPE 9 · 60s rest', ...E.calfRaise, tags: ['jn'] },
+            { name: 'Hanging Leg Raise', detail: '3 × 10-15 · 60s rest', muscles: 'Lower abs, hip flexors', compound: false, how: '<ol><li>Hang from a pull-up bar with arms straight.</li><li>Keeping legs straight (or knees slightly bent if needed), raise your legs until your thighs are parallel to the floor.</li><li>Lower slowly. Don\'t swing — if you\'re swinging, bend your knees more or do fewer reps.</li></ol><span class="how-tip">Advanced: touch your toes to the bar. Beginner: bend your knees and bring them to your chest. Both work your abs hard.</span>', tags: ['ax'] },
+          ]},
+        ]
+      },
+      { day: 3, name: 'Rest', sub: 'Wednesday · Recovery, stretching, mobility', groups: [] },
+      {
+        day: 4, name: 'Push + Hinge', sub: 'Thursday · Chest/Shoulders + Posterior chain · ~55 min',
+        groups: [
+          { title: 'Push Compounds', exercises: [
+            { name: 'Incline Barbell Bench', detail: '4 × 8-10 · RPE 8 · 2 min rest', muscles: 'Upper chest, front delts, triceps', compound: true, how: '<ol><li>Set the bench to 30° incline. Unrack the bar with a grip slightly wider than shoulders.</li><li>Lower the bar to your upper chest (just below your collarbone).</li><li>Press up to lockout. Keep shoulder blades squeezed together.</li></ol><span class="how-tip">The incline shifts more work to the upper chest. Don\'t set the bench too high (past 45°) or it becomes a shoulder press.</span>', tags: ['jn','compound'] },
+            { name: 'Cable Fly (low-to-high)', detail: '3 × 12-15 · RPE 8 · 60s rest', muscles: 'Upper chest (isolation)', compound: false, how: '<ol><li>Set both cables at the lowest position. Stand centered between them, grab the handles.</li><li>With slightly bent elbows, bring your hands up and together in front of your upper chest — like you\'re scooping a basketball up.</li><li>Squeeze your chest at the top, then lower slowly back to the stretched position.</li></ol><span class="how-tip">RP: Cables keep tension on the muscle the entire time, which means more growth stimulus than dumbbell flyes.</span>', tags: ['rp'] },
+            { name: 'Arnold Press', detail: '3 × 10-12 · RPE 8 · 90s rest', muscles: 'Front delts, side delts, triceps', compound: true, how: '<ol><li>Sit holding dumbbells at shoulder height with palms facing YOU (like the top of a curl).</li><li>Press up while rotating your palms outward so they face forward at the top.</li><li>Reverse the motion: lower while rotating palms back toward you.</li></ol><span class="how-tip">Nippard: The rotation hits all three delt heads in one movement. Named after Arnold Schwarzenegger.</span>', tags: ['jn','compound'] },
+          ]},
+          { title: 'Hinge Compounds', exercises: [
+            { name: 'Trap Bar Deadlift', detail: '4 × 5-6 · RPE 8 · 3 min rest', ...E.trapDL, tags: ['jn','compound'] },
+            { name: 'Hip Thrust', detail: '3 × 10-12 · RPE 8 · 90s rest', ...E.hipThrust, tags: ['jn','compound'] },
+            { name: 'Back Extension (weighted)', detail: '3 × 12-15 · RPE 8 · 60s rest', muscles: 'Lower back, glutes, hamstrings', compound: false, how: '<ol><li>Set up on a 45° back extension bench with your hips at the top of the pad.</li><li>Cross your arms holding a plate at your chest (or use bodyweight first).</li><li>Lower your torso until you feel a stretch in your hamstrings, then squeeze your glutes and lower back to return to a straight body position.</li><li>Don\'t hyperextend — stop when your body is in a straight line.</li></ol><span class="how-tip">Cavaliere: Great for lower back endurance and building a strong posterior chain. Start with bodyweight, add a plate when 15 reps feels easy.</span>', tags: ['ax'] },
+          ]},
+          { title: 'Arms', exercises: [
+            { name: 'Overhead Tricep Extension', detail: '3 × 12-15 · RPE 8 · 60s rest', ...E.tricepOH, tags: ['rp'] },
+          ]},
+        ]
+      },
+      {
+        day: 5, name: 'Pull + Squat', sub: 'Friday · Back/Biceps + Quads · ~55 min',
+        groups: [
+          { title: 'Pull Compounds', exercises: [
+            { name: 'Lat Pulldown (wide grip)', detail: '4 × 8-12 · RPE 8 · 2 min rest', muscles: 'Lats, biceps, rear delts', compound: true, how: '<ol><li>Grab the bar wide (hands wider than shoulders), palms facing away.</li><li>Sit with your thighs locked under the pad. Lean back slightly (about 15°).</li><li>Pull the bar to your upper chest by driving your elbows DOWN toward your hips. Squeeze your lats.</li><li>Slowly let the bar return to the top until your arms are fully extended.</li></ol><span class="how-tip">RP: Think about pulling with your elbows, not your hands. Your biceps are just hooks.</span>', tags: ['rp','compound'] },
+            { name: 'Chest-Supported Row', detail: '3 × 10-12 · RPE 8 · 90s rest', muscles: 'Mid back, lats, rhomboids, biceps', compound: true, how: '<ol><li>Lie chest-down on an incline bench set to about 30-45°. Hold dumbbells or use a machine.</li><li>Let your arms hang straight down. Pull the weights up to your sides by squeezing your shoulder blades together.</li><li>Lower slowly with control.</li></ol><span class="how-tip">Nippard: The chest support eliminates cheating and lower back fatigue. You can focus 100% on your back muscles.</span>', tags: ['jn','compound'] },
+            { name: 'Reverse Pec Deck', detail: '3 × 15-20 · RPE 8 · 60s rest', muscles: 'Rear delts, mid traps', compound: false, how: '<ol><li>Sit facing the pec deck machine. Grab the handles with arms nearly straight.</li><li>Open your arms out to the sides, squeezing your shoulder blades together.</li><li>Hold for 1 second, return slowly.</li></ol><span class="how-tip">RP: Rear delts are chronically underdeveloped. High reps with a squeeze at the back builds them up.</span>', tags: ['rp'] },
+          ]},
+          { title: 'Squat Pattern Compounds', exercises: [
+            { name: 'Front Squat or Goblet Squat', detail: '3 × 8-10 · RPE 8 · 2 min rest', muscles: 'Quads (emphasis), glutes, core', compound: true, how: '<ol><li>Goblet squat (beginner): Hold a dumbbell vertically at your chest with both hands. Feet shoulder-width, toes slightly out.</li><li>Squat down keeping the dumbbell at your chest and your torso very upright — more upright than a back squat.</li><li>Go to parallel or slightly below, then drive up through your whole foot.</li><li>Front squat version: bar rests on front of shoulders in a clean grip. Same upright torso.</li></ol><span class="how-tip">Cavaliere: The upright torso loads your quads more and is easier on your lower back than back squats. Goblet squats are the best way for beginners to learn squat mechanics.</span>', tags: ['ax','compound'] },
+            { name: 'Walking Lunges', detail: '3 × 12 each leg · RPE 8 · 90s rest', muscles: 'Quads, glutes, hamstrings (each leg)', compound: true, how: '<ol><li>Stand holding dumbbells at your sides (or bodyweight to start).</li><li>Take a big step forward and lower your back knee toward the ground until both knees are at about 90°.</li><li>Push off your front foot to step forward into the next lunge. Alternate legs with each step.</li><li>Keep your torso upright — don\'t lean forward.</li></ol><span class="how-tip">Walking lunges build single-leg strength, balance, and coordination. Start with bodyweight and add dumbbells when ready.</span>', tags: ['ax','compound'] },
+            { name: 'Seated Calf Raise', detail: '4 × 15-20 · RPE 9 · 45s rest', ...E.calfSeated, tags: ['jn'] },
+          ]},
+          { title: 'Arms', exercises: [
+            { name: 'Incline Dumbbell Curl', detail: '3 × 10-12 · RPE 8 · 60s rest', ...E.inclineCurl, tags: ['rp'] },
+            { name: 'Hammer Curl', detail: '2 × 12-15 · RPE 8 · 60s rest', ...E.hammerCurl, tags: ['jn'] },
+          ]},
+        ]
+      },
+      { day: 6, name: 'Optional Conditioning', sub: 'Saturday · Light cardio, agility, or sport practice', groups: [] },
+      { day: 7, name: 'Full Rest', sub: 'Sunday · Sleep, eat, grow', groups: [] },
+    ],
+    volume: [
+      { muscle: 'Chest', sets: 17, note: 'Approaching MAV' },
+      { muscle: 'Back', sets: 20, note: 'MAV — high priority' },
+      { muscle: 'Shoulders', sets: 16, note: 'Press + lateral work' },
+      { muscle: 'Quads', sets: 16, note: 'Squat + press + lunges' },
+      { muscle: 'Hamstrings', sets: 14, note: 'RDL + curls + extensions' },
+      { muscle: 'Glutes', sets: 12, note: 'Compound overlap + hip thrust' },
+      { muscle: 'Biceps', sets: 14, note: 'Direct + pull overlap' },
+      { muscle: 'Triceps', sets: 14, note: 'Direct + press overlap' },
+      { muscle: 'Calves', sets: 8, note: 'Standing + seated' },
+      { muscle: 'Core', sets: 6, note: 'Hanging raises + compounds' },
+    ]
+  },
+  inseason: {
+    label: 'In-Season Maintain',
+    principles: [
+      { icon: '🛡️', text: '<strong>RP Maintenance Volume:</strong> 6-10 sets/muscle/week. Just enough to keep your gains, not enough to create fatigue for games.' },
+      { icon: '⚡', text: '<strong>Nippard Intensity:</strong> Keep loads heavy (RPE 8-9) but cut total sets in half. Muscle retains with intensity, not volume.' },
+      { icon: '⚾', text: '<strong>Athlean-X:</strong> Protect the arm. Minimal pressing, max prehab. Never lift heavy the day before a game.' },
+      { icon: '📅', text: '<strong>Schedule:</strong> 2 days/week only. Full body sessions. Short and efficient — in and out in 40 minutes.' },
+    ],
+    days: [
+      {
+        day: 1, name: 'Full Body A', sub: 'Monday · Strength maintenance · ~40 min',
+        groups: [
+          { title: 'Compound Lifts (keep these heavy — this is what maintains your strength)', exercises: [
+            { name: 'Barbell Squat', detail: '3 × 5 · RPE 8 · 3 min rest', ...E.squat, tags: ['jn','compound'] },
+            { name: 'Dumbbell Bench Press', detail: '3 × 6-8 · RPE 8 · 2 min rest', ...E.dbBench, tags: ['jn','compound'] },
+            { name: 'Dumbbell Row', detail: '3 × 8-10 each arm · RPE 8 · 90s rest', ...E.dbRow, tags: ['ax','compound'] },
+          ]},
+          { title: 'Quick Accessories', exercises: [
+            { name: 'Lateral Raises', detail: '2 × 15-20 · RPE 7 · 60s rest', ...E.latRaise, tags: ['jn'] },
+            { name: 'Curl + Pushdown Superset', detail: '2 × 10-12 each · 60s rest', muscles: 'Biceps + triceps', compound: false, how: '<ol><li>Superset means you do one exercise immediately followed by the other with no rest between.</li><li>Do 10-12 curls (any variation), then immediately do 10-12 pushdowns.</li><li>Rest 60s after both exercises, then repeat.</li></ol><span class="how-tip">Supersets save time. Biceps and triceps are opposing muscles so one rests while the other works.</span>', tags: ['rp'] },
+          ]},
+          { title: 'Prehab (do this EVERY session — protect your arm)', exercises: [
+            { name: 'Band External Rotation', detail: '2 × 15 each arm · light band', ...E.bandER, tags: ['ax'] },
+            { name: 'Face Pulls', detail: '2 × 15-20 · light weight', ...E.facePull, tags: ['ax'] },
+          ]},
+        ]
+      },
+      { day: 2, name: 'Practice / Game', sub: 'Tuesday', groups: [] },
+      { day: 3, name: 'Practice / Game', sub: 'Wednesday', groups: [] },
+      {
+        day: 4, name: 'Full Body B', sub: 'Thursday · Power + Hypertrophy · ~40 min',
+        groups: [
+          { title: 'Power (fresh, explosive — do first)', exercises: [
+            { name: 'Box Jumps or Med Ball Rotational Slams', detail: '3 × 5 · max effort · 90s rest', ...E.boxJump, tags: ['ax','compound'] },
+          ]},
+          { title: 'Compound Lifts', exercises: [
+            { name: 'Trap Bar Deadlift', detail: '3 × 5 · RPE 8 · 3 min rest', ...E.trapDL, tags: ['jn','compound'] },
+            { name: 'Landmine Press', detail: '3 × 8-10 · RPE 8 · 90s rest', ...E.landmine, tags: ['ax','compound'] },
+            { name: 'Seated Cable Row', detail: '3 × 10-12 · RPE 8 · 90s rest', ...E.cableRow, tags: ['rp','compound'] },
+          ]},
+          { title: 'Quick Accessories', exercises: [
+            { name: 'Bulgarian Split Squat', detail: '2 × 10 each leg · RPE 7 · 90s rest', ...E.bss, tags: ['ax','compound'] },
+            { name: 'Pallof Press', detail: '2 × 10 each side · 45s rest', ...E.pallof, tags: ['ax'] },
+          ]},
+          { title: 'Prehab', exercises: [
+            { name: 'Band External Rotation', detail: '2 × 15 each arm · light band', ...E.bandER, tags: ['ax'] },
+            { name: 'Prone Y-T-W Raises', detail: '2 × 8 each position · light DB', ...E.ytw, tags: ['ax'] },
+          ]},
+        ]
+      },
+      { day: 5, name: 'Practice / Game', sub: 'Friday', groups: [] },
+      { day: 6, name: 'Game Day', sub: 'Saturday · Focus on performance', groups: [] },
+      { day: 7, name: 'Full Rest', sub: 'Sunday · Recover for the week', groups: [] },
+    ],
+    volume: [
+      { muscle: 'Chest', sets: 6, note: 'MV — maintenance' },
+      { muscle: 'Back', sets: 8, note: 'MV — rows + pulls' },
+      { muscle: 'Shoulders', sets: 6, note: 'MV + prehab' },
+      { muscle: 'Quads', sets: 8, note: 'MV — squat + split squat' },
+      { muscle: 'Hamstrings', sets: 5, note: 'MV — deadlift overlap' },
+      { muscle: 'Glutes', sets: 5, note: 'MV — compound overlap' },
+      { muscle: 'Biceps', sets: 6, note: 'MV — direct + pull overlap' },
+      { muscle: 'Triceps', sets: 6, note: 'MV — direct + press overlap' },
+      { muscle: 'Core', sets: 4, note: 'Pallof + game activity' },
+    ]
+  }
+};
+
+let activeWoPhase = 'strength';
+
+function switchWoPhase(phase, btn) {
+  activeWoPhase = phase;
+  document.querySelectorAll('#woPhaseToggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderWorkout();
+}
+
+function toggleWoDay(idx) {
+  const cards = document.querySelectorAll('#woSchedule .wo-day-card');
+  cards[idx].classList.toggle('open');
+}
+
+function renderWorkout() {
+  const prog = WORKOUT_PROGRAMS[activeWoPhase];
+
+  document.getElementById('woPrinciples').innerHTML = `
+    <div class="wo-principles">
+      <h4>Program Principles</h4>
+      ${prog.principles.map(p => `
+        <div class="wo-principle-item">
+          <span class="wp-icon">${p.icon}</span>
+          <span class="wp-text">${p.text}</span>
+        </div>`).join('')}
+    </div>`;
+
+  document.getElementById('woSchedule').innerHTML = prog.days.map((d, di) => {
+    const isRest = d.groups.length === 0;
+    return `
+      <div class="wo-day-card${isRest ? '' : ''}">
+        <div class="wo-day-header" onclick="${isRest ? '' : `toggleWoDay(${di})`}">
+          <div class="wo-day-num ${isRest ? 'rest-day' : ''}">${d.day}</div>
+          <div class="wo-day-info">
+            <div class="wo-day-name">${d.name}</div>
+            <div class="wo-day-sub">${d.sub}</div>
+          </div>
+          ${isRest ? '' : '<div class="wo-day-chevron">&#9654;</div>'}
+        </div>
+        ${isRest ? '' : `<div class="wo-day-body">
+          ${d.groups.map(g => `
+            <div class="wo-group-title">${g.title}</div>
+            ${g.exercises.map((ex, ei) => `
+              <div class="wo-exercise">
+                <div class="wo-ex-num">${ei + 1}</div>
+                <div class="wo-ex-info">
+                  <div class="wo-ex-name">${ex.name}</div>
+                  <div class="wo-ex-detail">${ex.detail}</div>
+                  ${ex.muscles ? `<div class="wo-ex-muscles"><strong>Muscles:</strong> ${ex.muscles}</div>` : ''}
+                  ${ex.note ? `<div class="wo-ex-note">${ex.note}</div>` : ''}
+                  <div class="wo-ex-tags">${(ex.tags || []).map(t => {
+                    if (t === 'compound') return '<span class="wo-ex-tag t-compound">COMPOUND</span>';
+                    const label = t === 'ax' ? 'ATHLEAN-X' : t === 'jn' ? 'NIPPARD' : 'RP';
+                    return `<span class="wo-ex-tag t-${t}">${label}</span>`;
+                  }).join('')}</div>
+                  ${ex.how ? `<div class="wo-ex-how"><div class="how-label">How to perform</div>${ex.how}</div>` : ''}
+                </div>
+              </div>`).join('')}
+          `).join('')}
+        </div>`}
+      </div>`;
+  }).join('');
+
+  const volHtml = prog.volume ? `
+    <div class="section-title">Weekly Volume Summary (RP Landmarks)</div>
+    <div class="wo-principles">
+      <table class="wo-volume-table">
+        <tr><th>Muscle Group</th><th>Sets/Week</th><th>Note</th></tr>
+        ${prog.volume.map(v => `<tr><td><strong>${v.muscle}</strong></td><td>${v.sets}</td><td style="color:var(--muted)">${v.note}</td></tr>`).join('')}
+      </table>
+    </div>` : '';
+  document.getElementById('woVolume').innerHTML = volHtml;
+}
+
+// ======== MONTHLY CALENDAR ========
+let calYear, calMonth;
+{
+  const now = new Date();
+  calYear = now.getFullYear();
+  calMonth = now.getMonth();
+}
+
+function calPrev() {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+function calNext() {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const data = loadData();
+  const target = data.settings.calTarget;
+  const today = new Date();
+  const todayStr = TODAY();
+
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('calTitle').textContent = monthNames[calMonth] + ' ' + calYear;
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+  const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+
+  for (let i = 0; i < firstDay; i++) {
+    html += '<div class="cal-cell empty"></div>';
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const meals = data.days[dateStr];
+    const isToday = dateStr === todayStr;
+    const isFuture = new Date(dateStr + 'T12:00:00') > today;
+
+    let cls = 'no-data';
+    let pctText = '';
+
+    if (meals && meals.length > 0) {
+      const total = meals.reduce((s, m) => s + (m.cal || 0), 0);
+      const pct = Math.round(total / target * 100);
+      pctText = pct + '%';
+      if (pct >= 100) cls = 'hit';
+      else if (pct >= 90) cls = 'close';
+      else if (pct >= 50) cls = 'partial';
+      else cls = 'low';
+    } else if (isFuture) {
+      cls = 'no-data';
+    }
+
+    html += `<div class="cal-cell ${cls} ${isToday ? 'today' : ''}">
+      <div class="cal-day">${d}</div>
+      ${pctText ? `<div class="cal-pct">${pctText}</div>` : ''}
+    </div>`;
+  }
+
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+// ======== TAB SWITCHING ========
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel' + name).classList.add('active');
+  btn.classList.add('active');
+
+  const app = document.querySelector('.app');
+  if (name === 'Plan') app.classList.add('plan-active');
+  else app.classList.remove('plan-active');
+
+  const fab = document.getElementById('fab');
+  fab.style.display = (name === 'Today' || name === 'Plan') ? 'flex' : 'none';
+
+  if (name === 'Weight') {
+    setTimeout(() => drawWeightChart(loadData()), 50);
+  }
+}
+
+// ======== HELPERS ========
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// ======== KEYBOARD SHORTCUT ========
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAddModal();
+});
+
+document.getElementById('addModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeAddModal();
+});
+
+// ======== INIT ========
+render();
+window.addEventListener('resize', () => {
+  const data = loadData();
+  if (document.getElementById('panelWeight').classList.contains('active')) {
+    drawWeightChart(data);
+  }
+});
+</script>
+</body>
+</html>
